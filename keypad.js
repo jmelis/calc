@@ -12,6 +12,9 @@
 // a row, w y z on 0 . ans (x has its own key); a space, quotes and the other characters are
 // in the chars menu (shift alpha).
 //
+// In RPN (setup's Entry) the tape is the stack, and a few keys are others (a key's rpn): ans
+// is x⇄y, shift + the stack menu, shift − +/−.
+//
 // The keys drive the code the keyboard does. A character key first dispatches a keydown
 // on the editor, so app.js's rules apply unchanged (an operator on an empty line
 // continues from ans, ⏎ on a selected result inserts it, ⌫ deletes it, ← → pan a
@@ -85,11 +88,25 @@ const VIEW_ITEMS = {
   abc: () => setTyping(true), // the system keyboard, on a phone
 };
 
+// The stack's operations, by name (the stack menu, RPN): app.js's stackOp, with a number or a
+// name on the line pushed first
+const STACK_ITEMS = {
+  dup: "dup", swap: "swap", drop: "drop", over: "over", rot: "rot", unrot: "unrot", dup2: "dup2", drop2: "drop2",
+  tolist: ["→list", () => stackToList()], // app.js
+  clear: ["clear", () => clearTape()], // app.js: the stack, in RPN
+};
+
+function stackItem(name) {
+  const item = STACK_ITEMS[name];
+  return Array.isArray(item) ? action(...item) : action(item, () => stackKeyOp(item));
+}
+
 // A name from a menu, as a soft key
 function menuItem(name) {
   if (name === null || name === undefined) return undefined;
   if (isMenu(name)) return action(name, () => openMenu(name, { from: touch.path }), { submenu: true });
   if (VIEW_ITEMS[name]) return action(name, VIEW_ITEMS[name]);
+  if (STACK_ITEMS[name]) return stackItem(name);
   const def = MENUS.keys[name] ?? {};
   const insert = def.insert ?? `${name}(|)`;
   const spec = { template: insert, math: def.math === undefined ? defaultMath(name, insert) : def.math, method: insert.startsWith(".") };
@@ -152,6 +169,11 @@ const ALPHA = action("alpha", () => setAlpha(touch.alpha === "once" ? "lock" : t
 });
 const X = typed("x", "x", { tex: true, letter: "x", ownLetter: true, second: second("vars", action("vars", () => openView("vars"), { anywhere: true })) });
 
+// In RPN (setup's Entry) some keys are others: a key's rpn is what changes, its legends too
+// (keySpec). ans would be level 1, so it's x⇄y; shift + is the stack menu, (−) changes a sign
+const STACK_MENU = second("stack", action("stack", () => openMenu("stack"), { anywhere: true }));
+const keySpec = (spec) => (state.rpn && spec.rpn ? { ...spec, ...spec.rpn } : spec); // app.js
+
 const KEYPAD = [
   ...[0, 1, 2, 3, 4].map(softKey),
 
@@ -165,7 +187,7 @@ const KEYPAD = [
   { label: "◀", kind: "nav", repeat: true, nav: "left", action: () => moveCaret(-1), second: second("⇤", action("⇤", () => caretToEnd(-1), { nav: "home" })) },
   { label: "▼", kind: "nav", repeat: true, nav: "down", action: () => walkTape(1), second: second("pg", action("pg", () => turnPage(1), { nav: "pgdown" })) },
   { label: "▶", kind: "nav", repeat: true, nav: "right", action: () => moveCaret(1), second: second("⇥", action("⇥", () => caretToEnd(1), { nav: "end" })) },
-  { label: "⌫", kind: "del", repeat: true, nav: "del", action: backspace, tip: "Delete before the cursor, or the selected entry", second: second("undo", action("undo", () => undo(), { anywhere: true })) }, // app.js
+  { label: "⌫", kind: "del", repeat: true, nav: "del", action: backspace, tip: "Delete before the cursor, or the selected entry", second: second("undo", action("undo", () => undo(), { anywhere: true })), rpn: { tip: "Delete before the cursor; on an empty line, drop level 1" } }, // app.js
 
   typed("^", "^", { letter: "c", tip: "A power: x^2, 2^(1/3); on an empty line, of the last result", second: second("√", fn("\\sqrt{x}", "sqrt(|)", "\\sqrt{#0}")) }),
   typed("(", "(", { letter: "d", second: second("[", typed("[", "[")) }),
@@ -183,19 +205,19 @@ const KEYPAD = [
   digit("4", "n"),
   digit("5", "o"),
   digit("6", "p"),
-  op("−", "-", { letter: "q", second: second("(−)", action("(−)", negate)) }),
+  op("−", "-", { letter: "q", second: second("(−)", action("(−)", negate)), rpn: { second: second("+/−", action("+/−", negate)) } }),
 
-  typed("=", "=", { letter: "r", tip: "Assigns (a = 3), defines (f(x) = x²) or makes an equation (x² = 4)", second: second("≤≠", action("test", () => openMenu("test"), { anywhere: true })) }),
+  typed("=", "=", { letter: "r", tip: "Assigns (a = 3), defines (f(x) = x²) or makes an equation (x² = 4)", second: second("≤≠", action("test", () => openMenu("test"), { anywhere: true })), rpn: { tip: "An equation, level 2 = level 1; after a name (a =), enter stores level 1 in it" } }),
   digit("1", "s"),
   digit("2", "t"),
   digit("3", "u"),
-  op("+", "+", { letter: "v" }),
+  op("+", "+", { letter: "v", rpn: { second: STACK_MENU } }),
 
   X,
   digit("0", "w", { second: second("∞", fn("\\infty", "oo", "\\infty")) }),
   digit(".", "y"),
-  typed("ans", "ans", { word: "ans", math: "\\mathrm{ans}", letter: "z", tip: "The last result", second: second("E", fn("E", "E", "\\cdot 10^{#0}")) }),
-  action("enter", enter, { kind: "enter", nav: "enter", tip: "Evaluate; on an empty line, the last one again", second: second("≈", action("≈", () => submitApprox())) }), // app.js
+  typed("ans", "ans", { word: "ans", math: "\\mathrm{ans}", letter: "z", tip: "The last result", second: second("E", fn("E", "E", "\\cdot 10^{#0}")), rpn: action("x⇄y", () => stackKeyOp("swap"), { tip: "Swap levels 1 and 2" }) }),
+  action("enter", enter, { kind: "enter", nav: "enter", tip: "Evaluate; on an empty line, the last one again", second: second("≈", action("≈", () => submitApprox())), rpn: { tip: "Push the line; on an empty line, copy level 1 (dup)" } }), // app.js
 ];
 
 // Over the system keyboard (abc): what it hides on its second and third pages
@@ -226,7 +248,7 @@ function keyButton(spec, extraClass = "") {
 
 function renderKeys() {
   const grid = el("div", "grid");
-  for (const spec of KEYPAD) grid.append(keyButton(spec));
+  for (const spec of KEYPAD) grid.append(keyButton(keySpec(spec)));
   const bar = el("div", "bar");
   for (const spec of BAR) bar.append(keyButton(spec));
   keypadEl.replaceChildren(grid, bar);
@@ -340,9 +362,23 @@ function insertKeyTemplate(spec) {
   edited();
 }
 
+// (−): a minus sign. In RPN (+/−), a change of sign: of the number or name being typed, or
+// on an empty line of level 1
 function negate() {
-  insertRaw("-");
+  const line = input.value.trim();
+  const bare = line.replace(/^[-+]/, "");
+  if (state.rpn && editorEmpty()) stackKey("-|"); // app.js
+  else if (state.rpn && state.mode === "text" && (NUMBER.test(bare) || NAME.test(bare))) input.value = line.startsWith("-") ? bare : `-${bare}`;
+  else insertRaw("-");
   edited();
+}
+
+// A stack operation from a key or the stack menu: a number or a name on the line is pushed
+// first, as on an HP (5 x⇄y)
+function stackKeyOp(op) {
+  if (state.selected) select(null);
+  if (state.rpn && lineAtom() !== null && !submit()) return; // app.js
+  stackOp(op);
 }
 
 // ◀ ▶: the caret; on a selected result, its form (exact, decimal, degrees); on a selected
@@ -479,7 +515,10 @@ function softContext() {
     const n = selectedRange().length; // app.js
     return { id: "sel:range", name: n > 1 ? `${n} items` : "1 item", keys: selectionKeys() };
   }
-  if (state.selected) return { id: `sel:${state.selected.part === "graph" ? "graph" : "item"}`, name: `$${state.selected.id}`, keys: selectionKeys() };
+  if (state.selected) {
+    const { id, part, level } = state.selected;
+    return { id: `sel:${part === "graph" ? "graph" : level ? "level" : "item"}`, name: level ? `level ${level}` : `$${id}`, keys: selectionKeys() };
+  }
   if (!touch.menuShown) {
     const names = completions();
     if (names.length) return { id: "names", name: "names", keys: names.map((s) => action(s.name, () => insertSuggestion(s))) };
@@ -491,8 +530,8 @@ function softContext() {
 // The selection's actions (app.js) on the soft keys, each by its keyboard key in a place of
 // its own, so a key means the same as the selection moves and changes: insert (browsing) or
 // copy (selecting) on F1, select or LaTeX on F2, a graph's zoom on F3 F4 (shift F3: back to
-// the start), delete always on F5
-const SELECTION_SLOTS = { "⏎": 0, c: 0, "⇧↑": 1, "⇧C": 1, "+": 2, "−": 3, "⌫": 4, 0: 7 };
+// the start) or a level's roll and edit, delete (drop) always on F5
+const SELECTION_SLOTS = { "⏎": 0, c: 0, "⇧↑": 1, "⇧C": 1, "+": 2, r: 2, "−": 3, e: 3, "⌫": 4, 0: 7 };
 
 function selectionKeys() {
   const keys = [];
@@ -912,12 +951,20 @@ function settingsRows() {
   const armed = Date.now() < touch.resetArmed;
   return [
     { label: "Input", options: ["text", "math"], value: state.mode, set: (mode) => setMode(mode).then(() => touch.view?.name === "settings" && renderView()) },
+    { label: "Entry", options: ["algebraic", "RPN"], value: state.rpn ? "RPN" : "algebraic", set: (mode) => setEntry(mode === "RPN") },
     { label: "Variables", go: "shift x", run: () => openView("vars") },
     { label: "Catalog", go: "shift menu", run: openCatalog },
     { label: "Help", go: "menu", run: () => openView("help") },
     { label: "Clear the tape", go: "shift esc", run: () => COMMANDS.clear.run() && closeView() },
     { label: armed ? "Reset: once more to forget all variables too" : "Reset…", danger: armed, run: reset },
   ];
+}
+
+// algebraic or RPN: the tape (app.js) and the keys' legends change with it
+function setEntry(rpn) {
+  setEntryMode(rpn); // app.js
+  renderKeys();
+  renderStrip();
 }
 
 function choose(row, value) {
@@ -1128,6 +1175,7 @@ function renderStatus() {
   if (touch.shift) msg.append(el("span", "badge second", "SHIFT"));
   if (touch.alpha) msg.append(el("span", "badge alpha", touch.alpha === "lock" ? "A-LOCK" : "α"));
   if (state.mode === "math") msg.append(el("span", "badge", "MATH"));
+  if (state.rpn) msg.append(el("span", "badge", "RPN"));
   if (state.anchor && !touch.view) msg.append(el("span", "badge", "SELECT"));
   let said = false;
   const text = (html) => {
@@ -1162,7 +1210,8 @@ function statusHint() {
       if (i) hint.append(" · ");
       hint.append(v === (entry.view ?? "exact") ? el("b", "", names[v]) : names[v]);
     });
-  } else if (!state.entries.length) hint.textContent = "menu: the menus, and help";
+  } else if (state.rpn && !state.stack.length) hint.textContent = "3 enter 4 + · menu: help";
+  else if (!state.entries.length) hint.textContent = "menu: the menus, and help";
   return hint;
 }
 
@@ -1360,7 +1409,8 @@ function setupKeypad() {
     (e) => {
       const item = e.target.closest(".item[data-part]");
       const s = state.selected;
-      if (item && s && !state.anchor && e.detail < 2 && Number(item.dataset.id) === s.id && item.dataset.part === s.part) {
+      const level = item?.dataset.level ? Number(item.dataset.level) : undefined;
+      if (item && s && !state.anchor && e.detail < 2 && sameItem({ id: Number(item.dataset.id), part: item.dataset.part, level }, s)) {
         e.stopPropagation();
         select(null);
       }

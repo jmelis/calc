@@ -123,9 +123,12 @@ class Session:
 
     # --- the page's requests ------------------------------------------------
 
-    def run(self, src, entry_id):
-        """Evaluate one submission: {input_latex, outputs, result?, error?, names}."""
-        payload = {"input_latex": self.preview(src)}  # before evaluating: what was typed, with the names known then
+    def run(self, src, entry_id, shown=None):
+        """
+        Evaluate one submission: {input_latex, outputs, result?, error?, names}. `shown` is
+        what the tape shows for it instead of `src` (an RPN step: `$4 + $5` reads as `3 + 4`).
+        """
+        payload = {"input_latex": self.preview(shown or src)}  # before evaluating: what was typed, with the names known then
         stdout = io.StringIO()
         try:
             with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stdout), warnings.catch_warnings():

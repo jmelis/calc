@@ -15,7 +15,6 @@ const input = document.getElementById("input");
 const promptEl = document.getElementById("prompt");
 const previewEl = document.getElementById("preview");
 
-const LONG_TEXT = 80; // longer exact results are inserted as $n instead of their text
 const CONTINUE_OPS = ["+", "-", "*", "/", "^"]; // typed first, these continue from ans
 const MATHLIVE_URL = "https://cdn.jsdelivr.net/npm/mathlive@0.111.4/mathlive.min.js";
 const KATEX_FUNCS = new Set(["sin", "cos", "tan", "cot", "sec", "csc", "sinh", "cosh", "tanh", "coth", "exp", "log", "ln", "det", "gcd", "max", "min"]);
@@ -31,6 +30,10 @@ const state = {
   flash: null,
   mode: "text", // or "math"
   approxNext: false, // the next entry shows its result as a decimal (submit)
+  rpn: savedEntryMode() === "rpn", // RPN (setup's Entry): the tape shows the stack, and keys act on it
+  stack: [], // the stack's entry ids, level 1 last (backend.js keeps it)
+  lineNext: false, // the next entry is the line, which an error puts back (RPN)
+  dismissed: null, // the entry whose error no longer shows over the stack (RPN)
 };
 
 let mathField = null; // the <math-field>, created on first switch to math mode
@@ -172,12 +175,70 @@ function renderEntry(entry) {
 function renderTape() {
   destroyGraphs();
   tapeEl.querySelectorAll(".entry").forEach((n) => n.remove());
+  if (state.rpn) return renderStack();
   for (const entry of state.entries) tapeEl.append(renderEntry(entry));
   renderSelection();
   scrollToBottomAfterImages(tapeEl);
 }
 
+// --- RPN: the tape shows the stack ---------------------------------------------------
+//
+// Level 1 at the bottom, each level its result, numbered; above them, what the last entry
+// printed, drew or failed with (help(), a graph, an error), until the next one. It's drawn
+// again as it changes: typeset levels are kept to clone, the outputs while they're the same.
+
+const levelNodes = new Map(); // `${id}:${view}` -> a level's typeset result
+
+function shownEntry() {
+  const last = state.entries.findLast((e) => !e.pending);
+  if (last && last.id === state.dismissed) return null; // an error, and the stack has changed since
+  return last?.outputs?.length || last?.error ? last : null;
+}
+
+function renderStack() {
+  const shown = shownEntry();
+  let top = tapeEl.querySelector(".entry.shown");
+  if (top && top.dataset.id !== String(shown?.id)) {
+    destroyGraphs(); // only the shown entry has any
+    top.remove();
+    top = null;
+  }
+  if (!top && shown) {
+    top = el("div", "entry shown");
+    top.dataset.id = shown.id;
+    if (shown.outputs.length) top.append(renderOutputs(shown));
+    if (shown.error) top.append(el("div", "err", shown.error));
+    tapeEl.append(top);
+  }
+  tapeEl.querySelectorAll(".entry.level").forEach((n) => n.remove());
+  state.stack.forEach((id, i) => tapeEl.append(renderLevel(entryById(id), state.stack.length - i)));
+  renderSelection();
+  scrollToBottomAfterImages(tapeEl);
+}
+
+function renderLevel(entry, level) {
+  const done = entry && !entry.pending && entry.result;
+  const node = el("div", `entry level${done ? "" : " pending"}`);
+  let row;
+  if (done) {
+    const key = `${entry.id}:${entry.view ?? "exact"}`;
+    if (!levelNodes.has(key)) levelNodes.set(key, renderResult(entry));
+    row = levelNodes.get(key).cloneNode(true);
+    row.dataset.level = level;
+  } else {
+    row = el("div", "out");
+    row.append(el("div", "math"));
+  }
+  row.prepend(el("span", "n", `${level}:`));
+  node.append(row);
+  return node;
+}
+
 function replaceEntryNode(entry) {
+  if (state.rpn) {
+    renderStack();
+    return tapeEl;
+  }
   const old = tapeEl.querySelector(`.entry[data-id="${entry.id}"]`);
   const node = renderEntry(entry);
   if (old) old.replaceWith(node);
@@ -189,7 +250,7 @@ function replaceEntryNode(entry) {
 function renderSelection() {
   tapeEl.querySelectorAll(".item.selected").forEach((n) => n.classList.remove("selected"));
   promptEl.classList.toggle("browsing", !!state.selected);
-  const itemNode = (item) => tapeEl.querySelector(`.item[data-id="${item.id}"][data-part="${item.part}"]`);
+  const itemNode = (item) => tapeEl.querySelector(`.item[data-id="${item.id}"][data-part="${item.part}"]${item.level ? `[data-level="${item.level}"]` : ""}`);
   for (const item of selectedRange()) itemNode(item)?.classList.add("selected");
   if (state.selected) itemNode(state.selected)?.scrollIntoView({ block: "nearest" });
   renderHints();
@@ -225,12 +286,19 @@ function busy() {
 // keypad's soft keys show them (keypad.js's selectionKeys). Browsing (one item): insert it,
 // or start selecting from it; selecting (a range): copy it, as text or LaTeX. Either deletes.
 function selectionActions() {
-  const { id, part } = state.selected;
+  const { id, part, level } = state.selected;
   const actions = [];
   const add = (key, label, run, extra = {}) => actions.push({ key, label, run, ...extra });
   if (state.anchor) {
     add("c", "Copy", copySelected);
     add("⇧C", "LaTeX", copyLatex);
+  } else if (level) {
+    // a level of the stack: a copy of it to level 1 (or into the line being typed), moved
+    // there, or into the line to edit
+    add("⏎", editorEmpty() ? "Pick" : "Insert", insertSelected);
+    add("⇧↑", "Select", startRange);
+    add("r", "Roll", rollSelected);
+    add("e", "Edit", echoSelected);
   } else {
     add("⏎", "Insert", insertSelected);
     add("⇧↑", "Select", startRange);
@@ -240,7 +308,8 @@ function selectionActions() {
       add("0", "Reset", () => graphKey(id, "0"));
     }
   }
-  add("⌫", "Delete", deleteSelected, { danger: true });
+  if (!state.rpn) add("⌫", "Delete", deleteSelected, { danger: true });
+  else if (selectedRange().some((item) => item.level)) add("⌫", "Drop", deleteSelected, { danger: true });
   return actions;
 }
 
@@ -267,7 +336,21 @@ function entryById(id) {
   return state.entries.find((e) => e.id === id);
 }
 
+// An item is {id, part}, and on the stack its level too (a value can be on several)
+const sameItem = (a, b) => !!a && !!b && a.id === b.id && a.part === b.part && a.level === b.level;
+
 function selectableItems() {
+  if (state.rpn) {
+    // the shown graph, then the levels
+    const items = [];
+    const shown = shownEntry();
+    if (shown?.outputs?.some((out) => out.kind === "graph")) items.push({ id: shown.id, part: "graph" });
+    state.stack.forEach((id, i) => {
+      const e = entryById(id);
+      if (e?.result && !e.pending) items.push({ id, part: "result", level: state.stack.length - i });
+    });
+    return items;
+  }
   const items = [];
   for (const e of state.entries) {
     if (e.pending) continue;
@@ -280,7 +363,7 @@ function selectableItems() {
 
 function selectedIndex(items) {
   if (!state.selected) return -1;
-  return items.findIndex((i) => i.id === state.selected.id && i.part === state.selected.part);
+  return items.findIndex((i) => sameItem(i, state.selected));
 }
 
 function select(item) {
@@ -294,7 +377,7 @@ function selectedRange() {
   if (!state.selected) return [];
   const items = selectableItems();
   const at = selectedIndex(items);
-  const from = state.anchor ? items.findIndex((i) => i.id === state.anchor.id && i.part === state.anchor.part) : -1;
+  const from = state.anchor ? items.findIndex((i) => sameItem(i, state.anchor)) : -1;
   if (at === -1 || from === -1) return [state.selected];
   return items.slice(Math.min(from, at), Math.max(from, at) + 1);
 }
@@ -362,7 +445,25 @@ function latexFor(item) {
   return entry.view === "exact" || !entry.view ? (r.text.length > LONG_TEXT ? `\\boxed{${entry.id}}` : r.latex) : viewLatex(entry);
 }
 
+// ⏎ on a selected item: into the line; a level of the stack, on an empty line, is copied to
+// level 1 instead (pick)
 function insertSelected() {
+  if (state.selected.level && editorEmpty()) {
+    stackOp("pick", [state.selected.level]);
+    select(null);
+    return;
+  }
+  echoSelected();
+}
+
+// A level moved to level 1 (roll)
+function rollSelected() {
+  stackOp("roll", [state.selected.level]);
+  select(null);
+}
+
+// The selected item into the line, at the cursor
+function echoSelected() {
   if (state.mode === "math") {
     const latex = latexFor(state.selected);
     if (!latex) {
@@ -383,6 +484,7 @@ function insertSelected() {
 // (one ⌃Z brings them back). Their values stay reachable as $n; the selection moves to
 // the item that takes their place.
 function deleteSelected() {
+  if (state.rpn) return dropSelected();
   const ids = selectedEntries().map((e) => e.id);
   const items = selectableItems();
   const before = items.findIndex((item) => ids.includes(item.id));
@@ -392,6 +494,18 @@ function deleteSelected() {
   const remaining = selectableItems();
   select(remaining.length ? remaining[Math.min(before, remaining.length - 1)] : null);
   flash(`Deleted ${ids.length > 1 ? `${ids.length} entries` : `entry ${ids[0]}`} · <kbd>⌃Z</kbd> undo`);
+}
+
+// RPN: ⌫ on selected levels takes them off the stack (the tape keeps them); the selection
+// moves to the level that takes their place
+function dropSelected() {
+  const levels = selectedRange().map((item) => item.level).filter(Boolean);
+  if (!levels.length) return;
+  const before = selectableItems().findIndex((item) => levels.includes(item.level));
+  stackOp("drop", levels);
+  const remaining = selectableItems();
+  select(remaining.length ? remaining[Math.min(before, remaining.length - 1)] : null);
+  flash(`Dropped ${levels.length > 1 ? `${levels.length} levels` : `level ${levels[0]}`} · <kbd>⌃Z</kbd> undo`);
 }
 
 function toggleView(view) {
@@ -530,6 +644,7 @@ function insertAtCursor(text, replaceFrom = null) {
 
 // A key that inserts something (a template, or text), in either input
 function insertKey(spec) {
+  if (stackKey(spec.template ?? spec.type)) return; // RPN: on the stack instead
   if (state.mode === "math" && spec.math === null) {
     flash("Only in text input: ⌃M");
     return;
@@ -565,6 +680,123 @@ function insertTemplate(template, mathTemplate) {
   schedulePreview();
 }
 
+// --- RPN: keys that act on the stack ---------------------------------------------------
+//
+// On an empty line, an operator or a function key takes its values from the stack and puts
+// the result back; after a number or a name, it pushes that first, as on an HP (3 enter 4 +,
+// x sin). After anything else it types, so a formula can still be written out on the line,
+// starting with a bracket, and pushed whole with enter; = after a name types too (a = 3,
+// and `a =` enter stores level 1). Python does the steps (backend.js's apply) on the values ($n).
+
+const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)(E[-+]?\d+)?[°º]?$/;
+const NAME = /^[A-Za-z_]\w*$/;
+const INFIX = new Set(["+", "-", "*", "/", "^", "=", "<", ">", "<=", ">=", "!=", "=="]);
+
+function savedEntryMode() {
+  try {
+    return localStorage.getItem("calc.entry");
+  } catch {
+    return null;
+  }
+}
+
+// setup's Entry: algebraic, or RPN (keypad.js's keys change their legends with it)
+function setEntryMode(rpn) {
+  if (rpn === state.rpn) return;
+  state.rpn = rpn;
+  try {
+    localStorage.setItem("calc.entry", rpn ? "rpn" : "algebraic");
+  } catch {}
+  state.selected = null;
+  state.anchor = null;
+  renderTape();
+}
+
+function editorEmpty() {
+  return state.mode === "math" ? !mathField?.value : !input.value.trim();
+}
+
+// The line's text, if it's a number, or (names too) a name: what a key pushes first
+function lineAtom({ names = true } = {}) {
+  try {
+    const src = editorSource();
+    return NUMBER.test(src) || (names && NAME.test(src)) ? src : null;
+  } catch {
+    return null; // math input that isn't text yet
+  }
+}
+
+// A key acts on the stack rather than the line (= after a name types: a = 3)
+function onStack(template) {
+  return state.rpn && (editorEmpty() || lineAtom({ names: template !== "=" }) !== null);
+}
+
+// A key's template as a step on the stack, or null if it only types (a name, a constant,
+// characters). Its places for arguments (| and the empty ones, as in binomial(|, )) take
+// levels in order, the deepest first (level 2 ÷ level 1, as on an HP); one that applies to a
+// value (.subs(x, |), ^-1, !, °) takes one more, for that, below them; an operator takes two.
+// #1 #2 … mark them (backend.js's fillPattern)
+function stackPattern(template) {
+  if (INFIX.has(template)) return `#1 ${template} #2`;
+  const postfix = /^(\.[A-Za-z_]|[\^!°])/.test(template); // not ".": a decimal point
+  if (!postfix && !(/^\w+[([].*\|/.test(template) || template.startsWith("-|"))) return null;
+  let n = postfix ? 1 : 0;
+  const places = template.replace("|", "\u0001").replace(/,(\s*)(?=[,)\]])/g, ",$1\u0001");
+  return (postfix ? "#1" : "") + places.replace(/\u0001/g, () => `#${++n}`);
+}
+
+// A key's step on the stack, if it's one and the line lets it: true if it was
+function stackKey(template) {
+  const pattern = state.rpn && stackPattern(template);
+  if (!pattern || !onStack(template)) return false;
+  applyPattern(pattern);
+  return true;
+}
+
+// The step, after pushing the number or name on the line. take: the levels it takes (its #s,
+// unless it says more); push false: the result isn't put back (a store)
+function applyPattern(pattern, { push = true, take = Math.max(...[...pattern.matchAll(/#(\d+)/g)].map((m) => Number(m[1]))) } = {}) {
+  if (!editorEmpty() && !submit()) return;
+  if (state.stack.length < take) return flash(`Too few arguments: this takes ${take}`);
+  send({ type: "apply", pattern, take, push });
+}
+
+const STACK_NEEDS = { dup: 1, swap: 2, drop: 1, over: 2, rot: 3, unrot: 3, dup2: 2, drop2: 2 };
+
+// dup swap drop over rot unrot dup2 drop2 clear; pick roll drop on chosen levels (backend.js).
+// An error showing over the stack goes with it
+function stackOp(op, levels = []) {
+  if (!state.rpn) return flash("The stack is for RPN: setup → Entry");
+  if (state.stack.length < (STACK_NEEDS[op] ?? 0)) return flash(state.stack.length ? "Too few arguments" : "The stack is empty");
+  if (shownEntry()?.error) state.dismissed = shownEntry().id;
+  send({ type: "stack", op, levels });
+}
+
+// →list: level 1 says how many levels above it go into a list (n →LIST on an HP)
+// (or the number on the line does)
+function stackToList() {
+  if (!state.rpn) return flash("The stack is for RPN: setup → Entry");
+  const typed = lineAtom({ names: false });
+  if (!editorEmpty() && typed === null) return flash("→list: how many levels go in the list?");
+  const n = Number(typed ?? entryById(state.stack.at(-1))?.result?.text);
+  if (!Number.isInteger(n) || n < 1) return flash("→list: level 1 says how many levels go in the list");
+  const take = typed === null ? n + 1 : n;
+  if (state.stack.length < take) return flash(`Too few arguments: this takes ${take}`);
+  if (typed !== null) clearEditor();
+  applyPattern(`[${Array.from({ length: n }, (_, i) => `#${i + 1}`).join(", ")}]`, { take });
+}
+
+// The RPN keys a keyboard sends: an operator on the stack, ⌫ drops level 1 and → swaps
+// levels 1 and 2 (an HP's ▶) on an empty line, though not held down (⌫ held to clear the
+// line stops at its start). True if it was one
+function rpnKey(e) {
+  if (!state.rpn || e.metaKey || e.ctrlKey || e.altKey) return false;
+  if ((e.key === "Backspace" || e.key === "ArrowRight") && editorEmpty()) {
+    if (!e.repeat && !repeating()) stackOp(e.key === "Backspace" ? "drop" : "swap"); // keypad.js: one of its keys held
+  } else if (!stackKey(e.key)) return false;
+  return true;
+}
+
 // --- commands (:help, :catalog, :vars, :clear, :reset) ---------------------------------
 
 // The catalog, :vars and :help are the keypad's views, which put their openers here
@@ -580,7 +812,14 @@ const COMMANDS = {
   reset: { help: "empty the tape and forget all variables", run: () => send({ type: "reset" }) },
 };
 
+// In RPN, the tape is the stack, and this clears the stack (the entries stay behind)
 function clearTape() {
+  if (state.rpn) {
+    if (!state.stack.length) return true;
+    if (!send({ type: "stack", op: "clear" })) return false;
+    flash(`Cleared the stack · <kbd>⌃Z</kbd> undo`);
+    return true;
+  }
   const had = state.entries.length > 0;
   if (!send({ type: "clear" })) return false;
   if (had) flash(`Cleared the tape · <kbd>⌃Z</kbd> undo`);
@@ -624,13 +863,13 @@ function complete() {
 }
 
 // shift enter (Shift+⏎ on a keyboard): evaluate, showing the result as a decimal; with
-// nothing typed, the selected result (or the last one) as a decimal, or exact again
+// nothing typed, the selected result (or the last one, or level 1) as a decimal, or exact again
 function submitApprox() {
-  const empty = state.mode === "math" ? !mathField?.value : !input.value.trim();
-  if (!empty) return submit({ approx: true });
-  const id = state.selected?.part === "result" ? state.selected.id : state.entries.findLast((e) => e.result)?.id;
+  if (!editorEmpty()) return submit({ approx: true });
+  const last = state.rpn ? state.stack.at(-1) : state.entries.findLast((e) => e.result)?.id;
+  const id = state.selected?.part === "result" ? state.selected.id : last;
   const entry = id && entryById(id);
-  if (!entry) return;
+  if (!entry?.result) return;
   if (!entry.result.float && entry.view !== "float") return flash("This one has no other decimal form");
   entry.view = entry.view === "float" ? "exact" : "float";
   replaceEntryNode(entry);
@@ -673,18 +912,34 @@ function controlKey(e, collapsed) {
   return true;
 }
 
-// approx: show the result as a decimal (shift enter, Shift+⏎), when it has one
+// approx: show the result as a decimal (shift enter, Shift+⏎), when it has one. True if sent.
+// In RPN: the result is pushed (an error puts the line back), ⏎ on an empty line copies level 1
+// (dup), and `a =` stores level 1 in a
 function submit({ approx = false } = {}) {
   let src;
   try {
     src = editorSource();
   } catch (e) {
     flash(e.message);
-    return;
+    return false;
+  }
+  if (!src && state.rpn) {
+    stackOp("dup");
+    return false;
+  }
+  const store = state.rpn && src.match(/^([A-Za-z_]\w*)\s*:?=$/);
+  if (store) {
+    if (!state.stack.length) {
+      flash("Nothing to store: the stack is empty");
+      return false;
+    }
+    clearEditor();
+    applyPattern(`${store[1]} = #1`, { push: false });
+    return true;
   }
   // ⏎ on an empty line repeats the last entry, like a calculator (ans*2, ⏎, ⏎, ...)
   if (!src) src = state.entries.findLast((e) => !e.pending)?.input ?? "";
-  if (!src) return;
+  if (!src) return false;
   // pasted or typed fast: an operator first still continues from ans
   if (/^[+*/^]/.test(src)) src = `ans${src}`;
   let sent;
@@ -692,19 +947,21 @@ function submit({ approx = false } = {}) {
     const command = COMMANDS[src.slice(1).trim()];
     if (!command) {
       flash(`Unknown command ${src} (try ${Object.keys(COMMANDS).map((c) => `:${c}`).join(", ")})`);
-      return;
+      return false;
     }
     sent = command.run();
   } else {
     state.approxNext = approx; // the entry it starts (pending) remembers it
-    sent = send({ type: "eval", src });
+    state.lineNext = state.rpn;
+    sent = send({ type: "eval", src, undo: state.rpn });
   }
   if (!sent) {
-    state.approxNext = false;
+    state.approxNext = state.lineNext = false;
     flash("Python is still loading, so nothing was sent");
-    return; // keep what was typed
+    return false; // keep what was typed
   }
   clearEditor();
+  return true;
 }
 
 input.addEventListener("keydown", (e) => {
@@ -723,6 +980,10 @@ input.addEventListener("keydown", (e) => {
     return;
   }
   if (state.selected) return browseKey(e);
+  if (rpnKey(e)) {
+    e.preventDefault();
+    return;
+  }
 
   if (e.key === "ArrowUp") {
     e.preventDefault();
@@ -773,6 +1034,7 @@ function browseKey(e) {
   const own = ranging
     ? { Escape: endRange, Enter: () => {}, ArrowLeft: () => {}, ArrowRight: () => {} } // ◀ ▶ (and ⏎) would end it
     : { Enter: insertSelected, Escape: () => select(null), f: () => toggleView("float"), d: () => toggleView("degrees") };
+  if (!ranging && state.selected.level) Object.assign(own, { r: rollSelected, e: echoSelected }); // a level of the stack
   const handled = { ...shared, ...own }[e.key];
   if (handled) {
     e.preventDefault();
@@ -966,7 +1228,7 @@ function insertName(name, fn = false, replaceFrom = null) {
 tapeEl.addEventListener("click", (e) => {
   const item = e.target.closest(".item[data-part]");
   if (item && !item.closest(".pending")) {
-    const clicked = { id: Number(item.dataset.id), part: item.dataset.part };
+    const clicked = { id: Number(item.dataset.id), part: item.dataset.part, level: item.dataset.level ? Number(item.dataset.level) : undefined };
     if ((e.shiftKey || state.anchor) && state.selected) {
       // Shift+click, or a tap while selecting: a range from where the selection was, as Shift+↑/↓ makes
       state.anchor ??= state.selected;
@@ -1097,11 +1359,15 @@ function onMathKey(e) {
   if (state.selected) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // browseKey's keys: browsing, f d (and a graph's); selecting, ← → (which do nothing)
-    const own = state.anchor ? ["ArrowLeft", "ArrowRight"] : ["f", "d", ...(state.selected.part === "graph" ? ["ArrowLeft", "ArrowRight", "+", "=", "-", "0"] : [])];
+    const own = state.anchor ? ["ArrowLeft", "ArrowRight"] : ["f", "d", ...(state.selected.part === "graph" ? ["ArrowLeft", "ArrowRight", "+", "=", "-", "0"] : []), ...(state.selected.level ? ["r", "e"] : [])];
     if (["ArrowUp", "ArrowDown", "Enter", "Escape", "c", "C", "Backspace", "Delete", ...own].includes(e.key)) {
       stop(e);
       browseKey(e);
     } else select(null); // and the key reaches the math field
+    return;
+  }
+  if (rpnKey(e)) {
+    stop(e);
     return;
   }
   const empty = !mathField.value;
@@ -1247,7 +1513,9 @@ function onMessage(msg) {
   } else if (msg.type === "init") {
     // the saved tape, before Python is up; keep anything already submitted meanwhile
     state.entries = [...msg.entries, ...state.entries.filter((e) => e.pending)];
+    state.stack = msg.stack;
     state.selected = null;
+    levelNodes.clear();
     renderTape();
   } else if (msg.type === "ready") {
     state.ready = true;
@@ -1257,11 +1525,20 @@ function onMessage(msg) {
     renderHints();
   } else if (msg.type === "tape") {
     state.entries = msg.entries;
+    state.stack = msg.stack;
     state.selected = null;
     renderTape();
+  } else if (msg.type === "stack") {
+    state.stack = msg.stack;
+    if (!state.rpn) return;
+    if (state.selected && selectedIndex(selectableItems()) === -1) {
+      state.selected = null; // its level moved
+      state.anchor = null;
+    }
+    renderStack();
   } else if (msg.type === "pending") {
-    const entry = { id: msg.id, input: msg.input, input_latex: msg.input_latex, pending: true, approx: state.approxNext };
-    state.approxNext = false;
+    const entry = { id: msg.id, input: msg.input, input_latex: msg.input_latex, pending: true, approx: state.approxNext, line: state.lineNext };
+    state.approxNext = state.lineNext = false;
     state.entries.push(entry);
     replaceEntryNode(entry);
     scrollToBottom();
@@ -1269,6 +1546,11 @@ function onMessage(msg) {
     state.names = msg.names;
     const i = state.entries.findIndex((e) => e.id === msg.entry.id);
     if (state.entries[i]?.approx && msg.entry.result?.float) msg.entry.view = "float";
+    // RPN: a line that failed comes back, to be put right (the error shows over the stack)
+    if (state.rpn && state.entries[i]?.line && msg.entry.error && editorEmpty() && state.mode === "text") {
+      input.value = msg.entry.input;
+      schedulePreview();
+    }
     if (i === -1) state.entries.push(msg.entry);
     else state.entries[i] = msg.entry;
     scrollToBottomAfterImages(replaceEntryNode(msg.entry));

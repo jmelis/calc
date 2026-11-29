@@ -119,8 +119,9 @@
 // every change goes through change(), which keeps an undo history.
 
 const VIEWS = ["vars", "catalog", "help", "setup", "abc"]; // keypad.js's VIEW_ITEMS
+const STACK = ["dup", "swap", "drop", "over", "rot", "unrot", "dup2", "drop2", "tolist", "clear"]; // keypad.js's STACK_ITEMS (RPN)
 const BUILTINS = ["abs", "sum", "min", "max", "sorted", "len", "round", "list", "range", "set", "tuple", "zip", "map", "filter", "any", "all", "pow", "divmod", "reversed", "enumerate", "print"]; // Python's, in the namespace too
-const OPENED_BY = { top: "the menu key", trig: "the trig key", hyp: "shift trig", test: "shift =", chars: "shift alpha" }; // keypad.js's KEYPAD
+const OPENED_BY = { top: "the menu key", trig: "the trig key", hyp: "shift trig", test: "shift =", chars: "shift alpha", stack: "shift + (RPN)" }; // keypad.js's KEYPAD
 const KEY_FIELDS = [
   ["label", "what the soft key shows (default: its name)"],
   ["tex", "LaTeX to show instead of the label"],
@@ -295,7 +296,7 @@ function getSlot({ menu, row, col }) {
 function renameMenu(from, to) {
   to = to.trim();
   if (!to || to === from) return render();
-  if (!/^[\w-]+$/.test(to) || menuNames().includes(to) || VIEWS.includes(to)) {
+  if (!/^[\w-]+$/.test(to) || menuNames().includes(to) || VIEWS.includes(to) || STACK.includes(to)) {
     toast(`Can't call it ${to}`);
     return render();
   }
@@ -324,6 +325,7 @@ function deleteMenu(name) {
 function kind(name) {
   if (name === "top" || data.menus[name]) return "menu";
   if (VIEWS.includes(name)) return "view";
+  if (STACK.includes(name)) return "stack";
   if (data.keys[name]) return "key";
   if (catalogFunctions.includes(name) || BUILTINS.includes(name)) return "function";
   return "unknown";
@@ -485,6 +487,7 @@ function renderPalette() {
   const groups = [
     ["Menus (open one from another)", Object.keys(data.menus)],
     ["Views", VIEWS],
+    ["The stack (RPN)", STACK],
     ["Keys defined in menus.json", Object.keys(data.keys)],
     ["Functions (inserted as name(…))", [...new Set([...catalogFunctions, ...[...used].filter((n) => kind(n) === "unknown")])].filter((n) => !data.keys[n] && !data.menus[n]).sort((a, b) => a.localeCompare(b))],
   ];
@@ -523,8 +526,8 @@ function renderInspector() {
   }
   const k = kind(selected);
   box.append(el("div", "what", selected));
-  if (k === "menu" || k === "view") {
-    box.append(el("div", "kind", k === "menu" ? "a menu: on a soft key, it opens it" : selected === "abc" ? "a phone's own keyboard" : "a view: on a soft key, it opens it"));
+  if (k === "menu" || k === "view" || k === "stack") {
+    box.append(el("div", "kind", k === "menu" ? "a menu: on a soft key, it opens it" : k === "stack" ? "a stack operation (RPN)" : selected === "abc" ? "a phone's own keyboard" : "a view: on a soft key, it opens it"));
     return;
   }
   box.append(el("div", "kind", { key: "a key defined in menus.json", function: "a catalog function: inserts its name(…)", unknown: "not in the catalog: check SymPy has it" }[k]));
@@ -594,7 +597,7 @@ $("#add-key").addEventListener("click", () => {
 });
 $("#add-menu").addEventListener("click", () => {
   const name = $("#new-menu").value.trim();
-  if (!/^[\w-]+$/.test(name) || menuNames().includes(name) || VIEWS.includes(name)) return toast(`Can't call it ${name || "that"}`);
+  if (!/^[\w-]+$/.test(name) || menuNames().includes(name) || VIEWS.includes(name) || STACK.includes(name)) return toast(`Can't call it ${name || "that"}`);
   change(() => (data.menus[name] = [pad([]), pad([])]));
   $("#new-menu").value = "";
 });

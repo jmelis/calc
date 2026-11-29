@@ -67,6 +67,22 @@
         <dt>home screen</dt><dd>Share → Add to Home Screen on iOS (Install on Android) keeps it a tap away and runs it without the browser around it. It still loads Python from the network the first time</dd>
       </dl>
     </section>
+    <section data-tab="rpn">
+      <h2>RPN</h2>
+      <p><kbd>menu</kbd> <kbd>shift</kbd> setup → Entry → RPN: the tape becomes a stack, as on an HP, level 1 at the bottom. <kbd>enter</kbd> pushes the line; an operator or a function takes its values from the stack and puts the result back.</p>
+      <dl class="keys">
+        <dt>3 <kbd>enter</kbd> 4 <kbd>+</kbd></dt><dd>A number or a name on the line is pushed first: <code>3 enter 4 +</code> is 7, <code>x sin</code> is sin(x)</dd>
+        <dt>8 <kbd>enter</kbd> 2 <kbd>÷</kbd></dt><dd>The deeper level comes first: 4. So for every function with more than one argument: <code>binomial</code>, <code>atan2</code>, <code>subs</code> (level 1 for x in level 2)</dd>
+        <dt>(x+1)^2 <kbd>enter</kbd></dt><dd>A formula on the line: start it with a bracket, then the keys type as usual</dd>
+        <dt><kbd>enter</kbd> <kbd>⌫</kbd> <kbd>x⇄y</kbd></dt><dd>On an empty line: copy level 1 (dup); drop it; swap levels 1 and 2 (<kbd>▶</kbd> too)</dd>
+        <dt><kbd>shift</kbd> <kbd>−</kbd></dt><dd>+/−: the sign of the number being typed, or of level 1</dd>
+        <dt><kbd>shift</kbd> <kbd>+</kbd></dt><dd>The stack menu: dup swap drop over rot unrot dup2 drop2 clear, and →list, which puts n levels in a list (<code>1 enter 2 enter 3 enter 3</code> →list, then <code>mean</code>)</dd>
+        <dt><kbd>▲</kbd> <kbd>▼</kbd></dt><dd>A level: <kbd>enter</kbd> copies it to level 1 (pick), <em>roll</em> moves it there, <em>edit</em> puts it on the line, <kbd>⌫</kbd> drops it</dd>
+        <dt>a = <kbd>enter</kbd></dt><dd>Stores level 1 in <code>a</code>; <code>a = 3</code> and <code>f(x) = x^2</code> work as ever</dd>
+        <dt><kbd>shift</kbd> <kbd>⌫</kbd></dt><dd>Undo, a step at a time</dd>
+      </dl>
+      <p class="note">An error shows above the stack, which stays as it was; a line that failed comes back to be put right. The stack is kept when you reload, and in algebraic entry the tape shows each step (<code>3 + 4</code> = 7).</p>
+    </section>
     <section data-tab="typing">
       <h2>Typing math</h2>
       <dl>
@@ -165,15 +181,14 @@
         <dt><kbd>⌃M</kbd></dt><dd>Math input</dd>
         <dt><kbd>⌃C</kbd></dt><dd>Stop a long computation; otherwise drop the line (it stays on the tape, marked <code>KeyboardInterrupt</code>)</dd>
         <dt><kbd>⌃L</kbd></dt><dd>Clear the tape, as <code>:clear</code> does (<kbd>⌃Z</kbd> brings it back)</dd>
+        <dt>RPN</dt><dd>On an empty line <kbd>⏎</kbd> copies level 1, <kbd>⌫</kbd> drops it and <kbd>→</kbd> swaps levels 1 and 2; <kbd>+ - * / ^</kbd> act on the stack after a number or a name</dd>
       </dl>
-    </section>
-    <section data-tab="cmds">
-      <h2>Commands</h2>
+      <h3>Commands</h3>
       <dl>
         <dt>:help</dt><dd>This</dd>
         <dt>:catalog</dt><dd>The functions, with examples (<kbd>shift</kbd> <kbd>menu</kbd>)</dd>
         <dt>:vars</dt><dd>What you've defined; <kbd>⌫</kbd> forgets one</dd>
-        <dt>:clear</dt><dd>Empty the tape; variables are kept</dd>
+        <dt>:clear</dt><dd>Empty the tape (in RPN, the stack); variables are kept</dd>
         <dt>:reset</dt><dd>Empty the tape and forget everything</dd>
       </dl>
     </section>

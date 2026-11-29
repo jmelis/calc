@@ -139,6 +139,18 @@ kbd {
 .outputs .graph .u-over { cursor: grab; touch-action: pan-y; }
 .outputs .graph.panning .u-over { cursor: grabbing; }
 
+/* RPN: the tape is the stack, its levels numbered from the bottom (app.js's renderStack) */
+.entry.level { padding: 2px 0; }
+.entry.level .out .n {
+  margin-right: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.entry.level .out .math { min-width: 0; }
+.entry.shown .err { padding-left: 6px; }
+.entry.shown .outputs { padding-left: 6px; }
+
 .err {
   font-family: var(--mono);
   font-size: 13px;

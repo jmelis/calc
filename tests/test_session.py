@@ -68,6 +68,20 @@ def test_references_and_text_round_trip():
     assert run(s, text, 3)["result"]["text"] == text
 
 
+def test_rpn_steps_run_on_values_and_show_as_text():
+    """An RPN step (backend.js's apply) runs on $n, with brackets ($3! wouldn't read), and the
+    tape shows it with the levels' text."""
+    s = Session()
+    run(s, "x^2", 1)
+    run(s, "4", 2)
+    payload = s.run("($1).subs(x, $2)", 4, shown="(x**2).subs(x, 4)")
+    assert payload["result"]["text"] == "16"
+    assert payload["input_latex"] == s.preview("(x**2).subs(x, 4)")
+    assert s.run("($2)!", 5)["result"]["text"] == "24"
+    assert s.run("($1) = ($2)", 6)["result"]["text"] == "Eq(x**2, 4)"
+    assert s.run("a = ($2)", 7)["result"]["label"] == "a"
+
+
 def test_python_fallback_and_output():
     payload = run(Session(), 'for i in range(2): print(i)')
     assert payload["outputs"] == [{"kind": "text", "text": "0\n1\n"}]

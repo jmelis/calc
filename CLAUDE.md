@@ -46,13 +46,13 @@ menus.json: the keypad's soft menus (data only, fetched by keypad.js)
 
 | File | Role |
 | --- | --- |
-| `app.js` | The content: the tape (rendering, selection, copy), the input (text `<input>` or MathLive `<math-field>`), its keyboard handling (which the keypad's keys go through too), the preview, commands, `insertKey` (the keypad's function keys), and what the views list and do (`catalogEntries`, `renderCatalogEntry`, `insertCatalogEntry`, `memoryState`, `requestVariables`, `forgetVariable`, `insertName`; `panels` holds the views' openers, set by keypad.js) |
-| `menus.json` | The keypad's soft menus, meant to be edited by hand (its `about` says how): `top` (what the menu key shows), `menus` by name (rows of five: F1–F5, then shift F1–F5, more rows for more pages; `null` an empty slot) and `keys` (what a name inserts: `label` or `tex`, `insert` with `\|` the cursor, `math`; a function needs no entry). A name is a menu, a view (`vars`, `catalog`, `help`, `setup`) or a key. The trig key opens `trig`, shift trig `hyp`, shift = `test`. `tests/test_menus.py` checks every name resolves. `tools/menus.html` edits it by drag and drop (under `make serve`; not deployed), and writes it in the same layout (`format`) |
+| `app.js` | The content: the tape (rendering, selection, copy; in RPN the stack, `renderStack`), the input (text `<input>` or MathLive `<math-field>`), its keyboard handling (which the keypad's keys go through too), the preview, commands, `insertKey` (the keypad's function keys), RPN's keys (`stackPattern`, `stackKey`, `stackOp`, `rpnKey`), and what the views list and do (`catalogEntries`, `renderCatalogEntry`, `insertCatalogEntry`, `memoryState`, `requestVariables`, `forgetVariable`, `insertName`; `panels` holds the views' openers, set by keypad.js) |
+| `menus.json` | The keypad's soft menus, meant to be edited by hand (its `about` says how): `top` (what the menu key shows), `menus` by name (rows of five: F1–F5, then shift F1–F5, more rows for more pages; `null` an empty slot) and `keys` (what a name inserts: `label` or `tex`, `insert` with `\|` the cursor, `math`; a function needs no entry). A name is a menu, a view (`vars`, `catalog`, `help`, `setup`), a stack operation (keypad.js's `STACK_ITEMS`) or a key. The trig key opens `trig`, shift trig `hyp`, shift = `test`, in RPN shift + `stack`. `tests/test_menus.py` checks every name resolves. `tools/menus.html` edits it by drag and drop (under `make serve`; not deployed), and writes it in the same layout (`format`) |
 | `latex.js` | LaTeX → calculator syntax, for the math input. Reads three dialects: what MathLive writes (`\frac37`, letters run together), what `preview.py` writes (when switching text → math), and what SymPy prints (results inserted from the tape) |
-| `keypad.js` | The calculator: a screen (status line, tape, input, two rows of soft key labels) over 40 equal keys (`KEYPAD`, five by eight, the soft keys F1–F5 its first row) with shift and alpha, the soft menus read from `menus.json`, `abc` (system keyboard), and the views that take the screen over (`VIEWS`: setup, vars, the catalog with its help pages, help) as app.js's panels. Drives app.js's own functions |
+| `keypad.js` | The calculator: a screen (status line, tape, input, two rows of soft key labels) over 40 equal keys (`KEYPAD`, five by eight, the soft keys F1–F5 its first row) with shift and alpha, the soft menus read from `menus.json`, `abc` (system keyboard), and the views that take the screen over (`VIEWS`: setup, vars, the catalog with its help pages, help) as app.js's panels. In RPN some keys are others (a key's `rpn`, `keySpec`). Drives app.js's own functions |
 | `app.css`, `touch.css` | The content (tape, results, preview, input line), and what holds it: the screen, the soft keys' labels, the keys and the views. One look: graphite keys and an LCD, the same by day and by night; `.screen` sets the content's colour tokens (`--text`, `--muted`, …) to the LCD's ink |
 | `graph.js` | `iplot` graphs on the tape: draws Python's samples with uPlot (fetched on the first graph), asks for new samples when zoomed or panned, keys for a selected graph, x = 0 and y = 0 drawn under the curves (`drawAxisLines`) |
-| `backend.js` | Plays the part a server would: keeps the tape, saves it and the pickled variables in IndexedDB, runs and restarts the worker, defers previews while computing, keeps the undo stack |
+| `backend.js` | Plays the part a server would: keeps the tape and the stack (RPN), saves them and the pickled variables in IndexedDB, runs and restarts the worker, defers previews while computing, keeps the undo stack |
 | `worker.js` | Module worker: loads Pyodide and SymPy (with a byte-counted download for the progress bar), writes `py/calc/*.py` into Pyodide's filesystem, loads matplotlib on the first `plot` (or as soon as one is typed), and `sympy-docs.zip` on the first `help` |
 | `tools/build_bundle.py` | Builds `sympy-bytecode.zip`: SymPy and mpmath from the exact wheels Pyodide ships, compiled to sourceless bytecode with docstrings stripped (`-OO`). The worker puts the zip on `sys.path` (zipimport); without it, it falls back to Pyodide's source packages. The stripped docstrings go to `sympy-docs.zip` (a JSON per module, by qualified name, from the source's AST: `docstrings`). Also `plot-bytecode.zip`: the same for matplotlib and its dependencies, as `__pycache__/*.pyc` unpacked over the installed packages (their extension modules can't load from a zip) |
 | `py/calc/parser.py` | Calculator syntax → SymPy: `2x`, `sin x`, `^`, `5!`, `=` handling (assign / define / equation, also inside calls), `°`/`º`, `$n` |
@@ -65,13 +65,14 @@ menus.json: the keypad's soft menus (data only, fetched by keypad.js)
 
 ### Messages
 
-Page → backend: `eval`, `preview` (`target`: `input`, `catalog`, `convert`), `interrupt`, `cancel`, `clear`,
-`delete`, `reset`, `vars`, `forget`, `undo`, `sample`. Backend → page: `init` (saved tape, before Python is
-up), `ready` (catalog, names), `pending`, `entry`, `tape`, `preview`, `names`, `vars`, `undone`
+Page → backend: `eval` (`undo`: an RPN push ⌃Z takes back), `apply` and `stack` (RPN: a step, a
+stack operation), `preview` (`target`: `input`, `catalog`, `convert`), `interrupt`, `cancel`, `clear`,
+`delete`, `reset`, `vars`, `forget`, `undo`, `sample`. Backend → page: `init` (saved tape and stack, before Python is
+up), `ready` (catalog, names), `pending`, `entry`, `tape`, `stack` (the ids, level 1 last), `preview`, `names`, `vars`, `undone`
 (text to flash), `samples`, `status` (text, and a `fraction` while starting up). The backend `structuredClone`s what it emits: the page mutates what
 it receives, and that must not reach the saved tape.
 
-Worker requests are `{id, op, ...}` (`init`, `run`, `preview`, `vars`, `forget`, `unforget`, `sample`), answered in
+Worker requests are `{id, op, ...}` (`init`, `run` (with `shown`: what an RPN step's input reads as), `preview`, `vars`, `forget`, `unforget`, `sample`), answered in
 arrival order, so requests sent before `init` finishes simply wait. Python returns JSON strings
 (see `GLUE` in `worker.js`), which keeps Pyodide proxies out of the page.
 
@@ -132,6 +133,24 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
 - **Python lines**: a line starting with a statement keyword (`def`, `for`, `import`, …) runs as
   Python directly; any other line that isn't calculator syntax falls back to Python. One line, with
   `;` between statements. They're plain Python: `^` is XOR and nothing is implied (Help says so).
+- **RPN** (setup's Entry; `state.rpn`, saved as `calc.entry` in localStorage): the tape shows
+  the stack (`renderStack`: numbered levels, results only, and above them what the last entry
+  printed, drew or failed with). The stack is entry ids, kept by the backend in the tape
+  (`tape.stack`, saved with it), so a level is a `$n`: dup, swap, pick… move ids (`stackOp`) and
+  undo puts back an earlier list (`kind: "stack"`). Every result is pushed, in either mode
+  (switching shows the results there are); deleting or clearing entries takes them off, with
+  their places for undo. A step (`apply`) is a pattern, `#1 #2 …` the levels, deepest first, which
+  `stackPattern` makes from a key's template: its `|` and empty arguments (`binomial(|, )`) are
+  levels, a template starting `.x`, `^`, `!` or `°` takes one more below them, an operator two. The
+  backend fills it with `($n)` for Python (`$3!` doesn't parse) and with the levels' text for the
+  tape (`shown`, which `Session.run` previews), so history reads `3 + 4`. A step takes its levels
+  when sent and puts its own id there at once, so keys run ahead of Python; if it gives nothing
+  back (an error, `iplot`) `giveBack` returns them, those of a failed step it took too. Keys act on
+  the stack on an empty line or after a number or a name (`onStack`, which pushes it first; `=`
+  after a name types, so `a = 3` assigns and `a =` ⏎ stores level 1); anything else types, so a
+  formula starting with a bracket is written out and pushed whole. ⏎ on an empty line is dup, ⌫
+  drop, ▶ (→) swap; ans becomes x⇄y, shift + the `stack` menu, shift − +/−; a selected level's
+  soft keys are pick (⏎), roll, edit, drop. A line that fails comes back to the input.
 - **The keypad** (`keypad.js`, `touch.css`): the only layout, on every device (on a big screen,
   a 480px column). The page is a calculator meant to be buildable as it is: a
   screen, holding a status line (shift/alpha, messages with *stop* and *undo* links,
@@ -287,7 +306,8 @@ clean, call `backend.stopWorker()` and delete the `calc` database, then reload.
 | `M[1, 2]`, `M[[1, 2], [3, 4]]`, `V[1, 2]` | A matrix row, a matrix from rows, a column vector (`matrices.py`) |
 | `A[0, 1] = 5`, `A[1, :] = M[7, 8]`, `v[0] = 9` | Change part of a defined value (shows the whole value; earlier `$n` keep theirs) |
 | `[k^2 for k in range(5)]` | Comprehensions are calculator syntax too (`^` is power) |
-| `:help`, `:catalog`, `:vars`, `:clear`, `:reset` | The help, catalog and vars views; empty the tape; also forget all variables |
+| `:help`, `:catalog`, `:vars`, `:clear`, `:reset` | The help, catalog and vars views; empty the tape (in RPN, the stack); also forget all variables |
+| `3 ⏎ 4 +`, `x sin`, `a =` ⏎ | RPN (setup → Entry): push, then operators and functions take from the stack; store level 1 in `a` |
 | `def …`, `for …`, `import …`, anything else | Run as plain Python, one line (`;` between statements) |
 
 With a keyboard: <kbd>⏎</kbd> evaluate (on an empty line: repeat the last entry), <kbd>⇧⏎</kbd> evaluate to a decimal, <kbd>↑</kbd>/<kbd>↓</kbd>
@@ -296,3 +316,5 @@ the selection, <kbd>f</kbd> exact/float, <kbd>d</kbd> degrees, <kbd>c</kbd> copy
 (`cellText`), <kbd>Shift</kbd>+<kbd>C</kbd> as LaTeX (`cellLatex`), <kbd>⌫</kbd> delete the entries (one undo), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Tab</kbd>
 complete, <kbd>?</kbd> catalog, <kbd>Ctrl</kbd>+<kbd>C</kbd> interrupt (with nothing running: the line goes on the tape
 unrun, `KeyboardInterrupt`, as at Python's prompt), <kbd>Ctrl</kbd>+<kbd>L</kbd> clear the tape, <kbd>Ctrl</kbd>+<kbd>M</kbd> math input.
+In RPN, on an empty line: <kbd>⏎</kbd> dup, <kbd>⌫</kbd> drop, <kbd>→</kbd> swap; on a selected level <kbd>⏎</kbd> pick, <kbd>r</kbd> roll,
+<kbd>e</kbd> edit, <kbd>⌫</kbd> drop.

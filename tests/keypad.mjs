@@ -256,6 +256,43 @@ check((await selection()).items === 3 && (await selection()).ranging, "keyboard:
 await page.keyboard.press("c");
 check((await copied()).split("\n\n").length === 2 && !(await selection()).selected, "keyboard: c copies two entries", await copied());
 
+// RPN (setup → Entry): the tape is the stack, and the keys act on it
+const levels = async () => {
+  await page.waitForFunction(() => !busy(), null, { timeout: 20000 });
+  return page.evaluate(() => state.stack.map((id) => entryById(id)?.result?.text ?? null).join(" | "));
+};
+await keys("menu", "shift", "F4", "▼", "▶", "esc");
+s = await page.evaluate(() => ({ rpn: state.rpn, swap: document.querySelectorAll("#keypad .grid > .key")[38].querySelector(".main").textContent }));
+check(s.rpn && s.swap === "x⇄y", "setup: Entry → RPN, and ans is x⇄y", s);
+await keys("shift", "esc"); // clears the stack (the tape keeps its entries)
+check((await levels()) === "", "RPN: shift esc clears the stack", await levels());
+await keys("8", "enter", "2", "÷");
+check((await levels()) === "4", "8 enter 2 ÷: the number on the line is pushed first", await levels());
+await keys("x", "trig", "F1", "ans");
+check((await levels()) === "sin(x) | 4", "x sin: a name too; x⇄y swaps", await levels());
+await keys("enter", "⌫", "▶");
+check((await levels()) === "4 | sin(x)", "on an empty line: enter dups, ⌫ drops, ▶ swaps", await levels());
+await keys("shift", "+", "F4");
+check((await now()).path === "top/stack" && (await levels()) === "4 | sin(x) | 4", "shift +: the stack menu; over", await levels());
+await keys("▲", "▲");
+s = await now();
+check(s.soft[0] === "pick" && s.soft[2] === "roll" && s.soft[4] === "drop", "▲ on a level: pick, roll, drop", s);
+await key("enter");
+check((await levels()) === "4 | sin(x) | 4 | sin(x)", "enter on a level: a copy to level 1", await levels());
+await keys("shift", "⌫");
+check((await levels()) === "4 | sin(x) | 4", "shift ⌫: undo the last step", await levels());
+await keys("shift", "−", "9", "shift", "−", "+");
+check((await levels()) === "4 | sin(x) | -13", "+/−: of level 1, of the number being typed", await levels());
+await keys("shift", "(", "1", "shift", ")", "enter", "+");
+await page.waitForFunction(() => !busy());
+s = await page.evaluate(() => document.querySelector(".entry.shown .err")?.textContent ?? null);
+check((await levels()) === "4 | sin(x) | -13 | [1]" && /TypeError/.test(s), "an error shows, and the stack stays as it was", { levels: await levels(), s });
+await keys("alpha", "menu", "=", "enter");
+s = await page.evaluate(() => state.names.defined.includes("a"));
+check(s && (await levels()) === "4 | sin(x) | -13", "a = enter: stores level 1", await levels());
+await keys("menu", "shift", "F4", "▼", "◀", "esc");
+check(!(await page.evaluate(() => state.rpn)), "setup: back to algebraic", null);
+
 console.log(failures.join("\n"));
 await browser.close();
 process.exit(failures.length ? 1 : 0);

@@ -193,9 +193,9 @@ const OPS = {
     return started;
   },
 
-  async run({ src, entryId }) {
+  async run({ src, entryId, shown = null }) {
     await loadPackagesFor(src);
-    const payload = call("run", src, entryId);
+    const payload = call("run", src, entryId, shown);
     payload.state = pyState();
     return payload;
   },

@@ -403,6 +403,7 @@ html.typing #keypad .grid { display: none; }
 .screen .view.help .head .n { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--ink-soft); }
 .screen .view.help .body { padding: 2px 6px 10px; font-size: 13px; line-height: 1.4; }
 .screen .view.help p { margin: 6px 0; }
+.screen .view.help h3 { margin: 14px 0 0; font-size: 13px; }
 .screen .view.help .note { color: var(--ink-soft); font-size: 12px; }
 .screen .view.help dl { margin: 2px 0; }
 .screen .view.help dt { margin-top: 8px; font-family: var(--mono); font-size: 12.5px; font-weight: 600; }

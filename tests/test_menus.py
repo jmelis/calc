@@ -13,7 +13,8 @@ from calc.session import Session
 ROOT = Path(__file__).resolve().parent.parent
 MENUS = json.loads((ROOT / "menus.json").read_text())
 VIEWS = {"vars", "catalog", "help", "setup", "abc"}  # keypad.js's VIEW_ITEMS
-OPENED_BY_KEYS = {"trig", "hyp", "test", "chars"}  # the trig key, shift trig, shift =, shift alpha
+STACK = {"dup", "swap", "drop", "over", "rot", "unrot", "dup2", "drop2", "tolist", "clear"}  # keypad.js's STACK_ITEMS
+OPENED_BY_KEYS = {"trig", "hyp", "test", "chars", "stack"}  # the trig key, shift trig, shift =, shift alpha, shift + (RPN)
 KEY_FIELDS = {"label", "tex", "insert", "math"}
 NS = Session().ns
 
@@ -45,7 +46,7 @@ def test_a_key_says_only_what_keypad_reads(name, key):
 @pytest.mark.parametrize("name", names_in_menus())
 def test_every_name_is_something_to_show(name):
     """A menu, a view, or a key whose function exists (a key without an entry inserts name(…))."""
-    if name in all_menus() or name in VIEWS:
+    if name in all_menus() or name in VIEWS or name in STACK:
         return
     insert = MENUS["keys"].get(name, {}).get("insert", f"{name}(|)")
     called = re.match(r"(\w+)\(", insert)
@@ -55,3 +56,12 @@ def test_every_name_is_something_to_show(name):
 
 def test_every_key_is_in_a_menu():
     assert sorted(set(MENUS["keys"]) - set(names_in_menus())) == []
+
+
+def test_the_stack_items_are_keypads():
+    """keypad.js's STACK_ITEMS and the menus editor's list name the same operations."""
+    keypad = (ROOT / "keypad.js").read_text()
+    items = re.search(r"const STACK_ITEMS = \{(.*?)\n\};", keypad, re.S)[1]
+    assert set(re.findall(r"(\w+): [\[\"]", items)) == STACK
+    editor = (ROOT / "tools/menus.html").read_text()
+    assert set(json.loads(re.search(r"const STACK = (\[.*?\]);", editor)[1])) == STACK

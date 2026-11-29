@@ -2,9 +2,10 @@
   "about": [
     "The keypad's soft menus. 'top' is what the menu key shows; 'menus' holds every other menu by name; 'keys' says what the names in them insert.",
     "A menu is rows of up to five names: the first row is F1-F5, the second shift F1-F5 (drawn above it on the screen); a third and fourth row make a second page (shift up/down turns it). null leaves a slot empty.",
-    "A name is, first that applies: another menu (opens it; the menu key goes back up), one of the views vars, catalog, help or setup, abc (a phone's own keyboard), or a key.",
+    "A name is, first that applies: another menu (opens it; the menu key goes back up), one of the views vars, catalog, help or setup, abc (a phone's own keyboard), one of the stack's operations (RPN: dup swap drop over rot unrot dup2 drop2 tolist clear), or a key.",
     "A key needs no entry in 'keys' if it's a function: 'factor' alone shows factor and inserts factor(). An entry changes that: label (the text shown) or tex (LaTeX shown instead), insert (what's typed; | is where the cursor goes, around the selection if there's one; one starting with . applies to the last result on an empty line), math (the same for the math input, in LaTeX: #0 is the cursor, #? an empty box; null if it only works as text).",
-    "The trig key opens 'trig', shift trig 'hyp', shift = 'test', shift alpha 'chars'.",
+    "The trig key opens 'trig', shift trig 'hyp', shift = 'test', shift alpha 'chars', and in RPN shift + 'stack'.",
+    "In RPN, a key whose insert has places for arguments (| and empty ones, as in binomial(|, )) takes them from the stack, the deepest level first; one starting with . ^ ! or ° applies to one more level, below them.",
     "tools/menus.html edits this file by drag and drop: make serve, then open http://127.0.0.1:8000/tools/menus.html."
   ],
 
@@ -44,6 +45,10 @@
       ["min", "max", "pstdev", "pvariance", "sorted"],
       ["Binomial", "Poisson", "Normal", "pdf", "cdf"],
       ["Geometric", "Exponential", "Uniform", "Bernoulli", "P"]
+    ],
+    "stack": [
+      ["dup", "swap", "drop", "over", "rot"],
+      ["unrot", "dup2", "drop2", "tolist", "clear"]
     ],
     "test": [
       ["<", ">", "<=", ">=", "!="],
