@@ -46,6 +46,8 @@ const now = () =>
     group: touch.view?.group ?? null,
     path: touch.path.join("/"),
     soft: touch.soft.map((s) => s?.word ?? s?.label ?? null),
+    page: touch.softPage,
+    query: touch.view?.query ?? null,
     names: state.names.defined,
   }));
 const settle = (what, arg) => page.waitForFunction(what, arg, { timeout: 10000 });
@@ -76,21 +78,32 @@ s = await now();
 check(s.view === null && s.names.includes("a"), "vars: forget, undo, esc", s);
 
 // alpha twice locks the letters; the arrows stay arrows; esc lets go of the letters first
-await keys("alpha", "alpha", "menu", "trig", "◀", "^", "esc");
+await keys("alpha", "alpha", "menu", "nxt", "◀", "^", "esc");
 s = await now();
-check(s.input === "acb" && !s.lock, "A-LOCK: a, b, ◀ moves back, c; esc ends it", s);
+check(s.input === "acb" && !s.lock, "A-LOCK: a, b (nxt), ◀ moves back, c; esc ends it", s);
 await key("esc");
 check((await now()).input === "", "esc: then the line", await now());
 
 // shift and alpha: a capital; shift's functions
-await keys("alpha", "shift", "trig", "shift", "π", "shift", "ans");
-check((await now()).input === "BIE", "alpha shift: a capital; shift π: i; shift ans: E", await now());
+await keys("alpha", "shift", "nxt", "shift", "π", "shift", ".", "shift", "S⇔D", "shift", "÷", "shift", "×");
+check((await now()).input === "BIEanslog(exp())", "alpha shift: a capital; shift π: i; shift .: E; shift S⇔D: ans; shift ÷ ×: ln eˣ", await now());
 await key("esc");
 
-// the menus: the menu key lists them, F picks one, menu goes back up and back again
+// the menus: the menu key lists them, a page at a time: nxt the next, shift nxt (prev) back,
+// round from the last to the first; F picks one, menu goes back up and back again
 await keys("menu");
 s = await now();
-check(s.path === "top" && s.soft[0] === "calc" && s.soft[5] === "trig", "menu: the menu of menus", s);
+check(s.path === "top" && s.soft.length === 5 && s.soft[0] === "calc" && s.page === 0, "menu: the menu of menus", s);
+await key("nxt");
+s = await now();
+check(s.soft[0] === "trig" && s.soft[4] === "help" && s.page === 1, "nxt: its second page", s);
+s = await page.evaluate(() => statusEl.querySelector(".ind").textContent);
+check(s === "MENU 2/2", "the status line says which page", s);
+await key("nxt");
+check((await now()).soft[0] === "calc", "nxt: round to the first page", await now());
+await keys("shift", "nxt");
+check((await now()).soft[0] === "trig", "shift nxt: prev, round to the last", await now());
+await keys("shift", "nxt");
 await key("F2");
 check((await now()).path === "top/alg", "F2: alg", await now());
 await key("F1");
@@ -100,18 +113,19 @@ check((await now()).path === "top", "menu: up to the top", await now());
 await key("menu");
 check((await now()).path === "top/alg", "menu again: back to alg", await now());
 
-// trig and shift trig; shift F is the upper row
+// trig and shift trig; a page stays until it's turned, the key again turns it, and the key
+// opens its menu on the first page; shift F is F
 await keys("trig", "F1");
 s = await now();
 check(s.path === "top/trig" && s.input === "sin()", "trig F1: sin", s);
-await keys("esc", "shift", "F1");
-check((await now()).input === "asin()", "trig shift F1: sin⁻¹", await now());
-// the upper row stays lit after a pick: F2 is cos⁻¹; typing (2) brings back the plain row
-await keys("F2", "2", "F1");
-check((await now()).input === "asin(acos(2sin()))", "the upper row stays until another key", await now());
-// esc lets go of the upper row first, keeping the line
-await keys("shift", "F1", "esc", "F1");
-check((await now()).input === "asin(acos(2sin(asin(sin()))))", "esc: back to the plain row", await now());
+await keys("esc", "nxt", "F1");
+check((await now()).input === "asin()", "trig nxt F1: sin⁻¹", await now());
+await keys("F2", "2", "shift", "F1");
+check((await now()).input === "asin(acos(2asin()))", "the page stays after a pick and a digit; shift F1 is F1", await now());
+await keys("trig", "F1");
+check((await now()).input === "asin(acos(2asin(sin())))", "trig again: round to the first page", await now());
+await keys("nxt", "menu", "trig", "F1");
+check((await now()).input === "asin(acos(2asin(sin(sin()))))", "trig, from another menu: its first page", await now());
 await keys("esc", "shift", "trig");
 check((await now()).path === "top/hyp", "shift trig: hyp", await now());
 await keys("shift", "=");
@@ -125,14 +139,35 @@ await keys("alpha", "F1");
 check((await now()).input === "sin()", "a completion inserts", await now());
 await key("esc");
 
-// shift enter: the result as a decimal; ▲ then ◀ ▶ flip it
-await keys("1", "÷", "3", "shift", "enter");
+// S⇔D: a line straight to a decimal; on an empty line the last result exact again, and
+// on a selected one, that one; shift enter evaluates to a decimal too
+await keys("1", "÷", "4", "shift", "enter");
 await settle(() => state.entries.at(-1).result);
 check((await last()).view === "float", "shift enter: a decimal", await last());
-await keys("▲", "◀");
-check((await last()).view === "exact", "▲ ◀: exact again", await last());
-await keys("▶", "esc");
-check((await last()).view === "float", "▶: the decimal", await last());
+await keys("1", "÷", "3", "S⇔D");
+await settle(() => state.entries.at(-1).result);
+check((await last()).view === "float" && (await now()).input === "", "S⇔D on a line: a decimal", await last());
+await key("S⇔D");
+check((await last()).view === "exact", "S⇔D: the last result exact again", await last());
+s = await page.evaluate(() => [state.entries.at(-2).view]);
+check(s[0] === "float", "S⇔D: only the last", s);
+await keys("▲", "S⇔D");
+s = await page.evaluate(() => statusHint().textContent); // what the status line says once its messages go
+check((await last()).view === "float" && s === "S⇔D exact · decimal", "▲ S⇔D: the selected one, the status line says which", { last: await last(), s });
+await keys("esc", "8", "S⇔D");
+await settle(() => state.entries.at(-1).input === "8" && state.entries.at(-1).result);
+await key("S⇔D");
+s = await page.evaluate(() => state.flash);
+check(/no other form/.test(s), "S⇔D: an integer has no other form", s);
+await keys("▲", "⌫", "esc"); // back to 1/3 (a decimal) as the last
+await settle(() => state.entries.at(-1).input === "1/3");
+check((await last()).view === "float" && !(await page.evaluate(() => state.selected)), "1/3 the last again", await last());
+// degrees: a soft key on a selected result; S⇔D from there is exact again
+await keys("▲", "F3");
+s = await now();
+check((await last()).view === "degrees" && s.soft[2] === "exact", "▲ F3: in degrees", { last: await last(), s });
+await keys("S⇔D", "S⇔D", "esc");
+check((await last()).view === "float", "S⇔D from degrees: exact, then a decimal", await last());
 
 // select and copy: ▲ browses (insert, select, delete on F1 F2 F5); select starts a range that
 // ▲ ▼ grow (◀ ▶ don't end it); copy takes it as text, LaTeX as LaTeX, then back to the line
@@ -173,6 +208,16 @@ s = await now();
 check(s.view === null && s.input === "sqrt()" && !s.lock, "catalog: enter inserts, A-LOCK goes", s);
 await key("esc");
 
+// the catalog's A-LOCK: nxt still turns the groups' page, shift nxt types B (jumps to b)
+await keys("shift", "menu", "nxt");
+s = await now();
+check(s.view === "catalog" && s.page === 1 && s.query === "" && s.soft[0] !== "all", "catalog: nxt turns the groups", s);
+await keys("shift", "nxt");
+s = await now();
+check(s.query === "B" && /^b/i.test(s.row), "catalog: shift nxt is B", s);
+await keys("esc", "esc");
+check((await now()).view === null, "catalog: esc, esc", await now());
+
 // a help page: ▶ opens it, its related entries on the soft keys, ◀ back the way it came
 await keys("shift", "menu", "1", "5", "×"); // s o l: solve
 await key("▶");
@@ -189,15 +234,15 @@ await keys("▶", "enter");
 check((await now()).input === "solve()", "help page: enter inserts", await now());
 await keys("esc");
 
-// help (menu, shift F5): ▶ the next section; its tab is a soft key
-await keys("menu", "shift", "F5");
+// help (menu, nxt, F5): ▶ the next section; its tab is a soft key
+await keys("menu", "nxt", "F5");
 await key("▶");
 check((await page.evaluate(() => touch.view?.section)) === 1, "help: ▶ the next section", null);
 await key("F1");
 check((await page.evaluate(() => touch.view?.section)) === 0, "help: F1 its first section", null);
 
-// setup (menu, shift F4), from help; esc goes back
-await keys("menu", "shift", "F4");
+// setup (menu, nxt, F4), from help; esc goes back
+await keys("menu", "nxt", "F4");
 s = await now();
 check(s.view === "settings" && s.row === "Input", "setup opens", s);
 await key("esc");
@@ -211,19 +256,19 @@ await keys("shift", "⌫");
 await settle((n) => state.entries.length === n, entries);
 
 // anything that would type into the line behind a view does nothing
-await keys("shift", "x", "7", "ln", "esc");
+await keys("shift", "x", "7", "^", "S⇔D", "esc");
 s = await now();
 check(s.input === "", "a view keeps keys from the line", s);
 
-// the last row's letters: w y z on 0 . ans; the rest in chars (shift alpha), Greek in it
-await keys("alpha", "0", "alpha", ".", "alpha", "ans");
-check((await now()).input === "wyz", "alpha 0 . ans: w y z", await now());
+// the last row's letters: w y z on 0 . S⇔D; the rest in chars (shift alpha), Greek in it
+await keys("alpha", "0", "alpha", ".", "alpha", "S⇔D");
+check((await now()).input === "wyz", "alpha 0 . S⇔D: w y z", await now());
 await keys("shift", "alpha");
 check((await now()).path === "top/chars", "shift alpha: chars", await now());
-await keys("F1", "F2", "x", "shift", "F1");
-check((await now()).input === "wyz _x!", "chars: a space, _, and ! with shift", await now());
+await keys("F1", "F2", "x", "nxt", "F1");
+check((await now()).input === "wyz _x!", "chars: a space, _, and ! on the next page", await now());
 await keys("shift", "▼", "F4");
-check((await now()).path === "top/chars/greek", "chars' page 2: greek", await now());
+check((await now()).path === "top/chars/greek", "chars' page 3 (shift ▼): greek", await now());
 await keys("F5", "menu");
 s = await now();
 check(s.input === "wyz _x!lamda" && s.path === "top/chars", "greek F5: lamda; menu back up to chars", s);
@@ -261,14 +306,14 @@ const levels = async () => {
   await page.waitForFunction(() => !busy(), null, { timeout: 20000 });
   return page.evaluate(() => state.stack.map((id) => entryById(id)?.result?.text ?? null).join(" | "));
 };
-await keys("menu", "shift", "F4", "▼", "▶", "esc");
-s = await page.evaluate(() => ({ rpn: state.rpn, swap: document.querySelectorAll("#keypad .grid > .key")[38].querySelector(".main").textContent }));
-check(s.rpn && s.swap === "x⇄y", "setup: Entry → RPN, and ans is x⇄y", s);
+await keys("menu", "nxt", "F4", "▼", "▶", "esc");
+s = await page.evaluate(() => ({ rpn: state.rpn, swap: document.querySelectorAll("#keypad .grid > .key")[38].querySelector(".l2").textContent }));
+check(s.rpn && s.swap === "x⇄y", "setup: Entry → RPN, and shift S⇔D is x⇄y", s);
 await keys("shift", "esc"); // clears the stack (the tape keeps its entries)
 check((await levels()) === "", "RPN: shift esc clears the stack", await levels());
 await keys("8", "enter", "2", "÷");
 check((await levels()) === "4", "8 enter 2 ÷: the number on the line is pushed first", await levels());
-await keys("x", "trig", "F1", "ans");
+await keys("x", "trig", "F1", "shift", "S⇔D");
 check((await levels()) === "sin(x) | 4", "x sin: a name too; x⇄y swaps", await levels());
 await keys("enter", "⌫", "▶");
 check((await levels()) === "4 | sin(x)", "on an empty line: enter dups, ⌫ drops, ▶ swaps", await levels());
@@ -290,7 +335,21 @@ check((await levels()) === "4 | sin(x) | -13 | [1]" && /TypeError/.test(s), "an 
 await keys("alpha", "menu", "=", "enter");
 s = await page.evaluate(() => state.names.defined.includes("a"));
 check(s && (await levels()) === "4 | sin(x) | -13", "a = enter: stores level 1", await levels());
-await keys("menu", "shift", "F4", "▼", "◀", "esc");
+await keys("1", "enter", "3", "÷");
+await levels();
+await key("S⇔D");
+s = await page.evaluate(() => entryById(state.stack.at(-1)).view ?? "exact");
+check((await levels()) === "4 | sin(x) | -13 | 1/3" && s === "float", "RPN S⇔D: level 1 as a decimal", { levels: await levels(), s });
+await keys("(", "2", "÷", "3", ")", "S⇔D");
+await levels();
+s = await page.evaluate(() => [entryById(state.stack.at(-1)).view, entryById(state.stack.at(-2)).view]);
+check(s[0] === "float" && s[1] === "float", "RPN S⇔D with a formula typed: pushed as a decimal", s);
+await keys("5", "enter", "4", "÷", "S⇔D"); // before the result is back: it comes as a decimal
+await levels();
+s = await page.evaluate(() => entryById(state.stack.at(-1)).view);
+check(s === "float", "RPN S⇔D on a step still computing", s);
+await keys("⌫", "⌫", "⌫");
+await keys("menu", "nxt", "F4", "▼", "◀", "esc");
 check(!(await page.evaluate(() => state.rpn)), "setup: back to algebraic", null);
 
 console.log(failures.join("\n"));

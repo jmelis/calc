@@ -3,17 +3,20 @@
 //
 // The page is a screen over 40 equal keys, five by eight, laid out so they could be
 // built as they are. The screen holds a status line (shift, alpha, messages, what the soft
-// keys show), the tape, the input and, on its bottom edge, the soft keys' labels in two
-// rows, as on the SwissMicros R47: F1–F5 (the keypad's blank top row) do the lower label,
-// shift F1–F5 the upper one. The labels are a soft menu (menus.json: the menu key lists
-// the menus, trig has a key of its own), what can be done with the selected result, or
-// completions of the name being typed. They're never letters, so completions show while
-// typing in alpha, and neither are the arrows. Letters run a on menu, b on trig, c–v five to
-// a row, w y z on 0 . ans (x has its own key); a space, quotes and the other characters are
-// in the chars menu (shift alpha).
+// keys show), the tape, the input and, on its bottom edge, a row of five soft key labels
+// over F1–F5 (the keypad's blank top row), as on the HP 48G: a menu longer than five shows
+// a page at a time, and nxt turns to the next page (shift nxt, prev, back). The labels are
+// a soft menu (menus.json: the menu key lists the menus, trig has a key of its own), what
+// can be done with the selected result, or completions of the name being typed. They're
+// never letters, so completions show while typing in alpha, and neither are the arrows.
+// Letters run a on menu, b on nxt, c–v five to a row, w y z on 0 . S⇔D (x has its own key);
+// a space, quotes and the other characters are in the chars menu (shift alpha).
 //
-// In RPN (setup's Entry) the tape is the stack, and a few keys are others (a key's rpn): ans
-// is x⇄y, shift + the stack menu, shift − +/−.
+// S⇔D flips a result between exact and decimal (and degrees, where it has them), as on a
+// Casio: the selected one, or the last.
+//
+// In RPN (setup's Entry) the tape is the stack, and a few keys are others (a key's rpn):
+// shift S⇔D is x⇄y, shift + the stack menu, shift − +/−.
 //
 // The keys drive the code the keyboard does. A character key first dispatches a keydown
 // on the editor, so app.js's rules apply unchanged (an operator on an empty line
@@ -23,8 +26,9 @@
 
 const HOLD_MS = 450; // a long press: the key's shift function
 const REPEAT_MS = [400, 70]; // ⌫ and the arrows held: the first repeat, then every
-const SOFT_KEYS = 5; // one label above each of F1–F5, in each of two rows
-const PAGE = 2 * SOFT_KEYS; // a menu's page: the plain row and the shifted one
+const SOFT_KEYS = 5; // one label above each of F1–F5
+const PAGE = SOFT_KEYS; // a menu's page: one row of labels (nxt turns it)
+const COMPLETIONS = 4 * PAGE; // names that start with what's typed, at most
 const SWIPE_PX = 36; // a sideways drag this long on the soft keys turns the page
 const SCROLL_PX = 40; // ▲ ▼ on a help page
 const PAGE_ROWS = 6; // shift ▲ ▼ in a list
@@ -35,14 +39,13 @@ const touch = {
   menuShown: false, // the menu was asked for: it shows instead of completions until the next edit
   softPage: 0, // the page of the soft keys' list
   softFor: "", // what the soft keys showed, to start a new context on its first page
-  soft: [], // the ten soft keys showing: F1–F5, then shift F1–F5
+  soft: [], // the five soft keys showing, F1–F5
   shift: false,
   alpha: null, // "once" (the next key) or "lock" (until alpha again)
   typing: false, // the system keyboard is up (abc)
   press: null, // the key being pressed: {key, spec, id, timer, held, x, y}
   view: null, // the view taking the screen over: {name, index, ...} (VIEWS)
   switching: false, // moving the focus on purpose: not the system keyboard going away
-  upperRow: false, // F1–F5 do the upper labels without shift: the row last picked from, until another key
   resetArmed: 0, // until when setup's Reset needs only a second enter
   keyRepeat: false, // a keyboard's key held down, repeating (onKeyboard)
 };
@@ -123,7 +126,7 @@ function defaultMath(name, insert) {
   return null;
 }
 
-// A menu's soft keys, row by row (a short row padded), so the rows stay F1–F5 and shift F1–F5
+// A menu's soft keys, row by row (a short row padded): each row is a page, F1–F5
 function menuKeys(name) {
   return menuRows(name).flatMap((row) => Array.from({ length: SOFT_KEYS }, (_, i) => menuItem(row[i])));
 }
@@ -159,8 +162,8 @@ const digit = (d, letter, extra = {}) => typed(d, d, { kind: "digit", letter, ..
 const action = (text, run, extra = {}) => ({ word: text, action: run, ...extra });
 const second = (legend, spec) => ({ legend, ...spec });
 
-const softKey = (i) => ({ word: "", kind: "fkey", soft: i, anywhere: true, tip: "The label above it on the screen; with shift, the one above that" });
-const SHIFT = action("shift", () => setShift(!touch.shift), { kind: "shift", modifier: true, tip: "The function printed above a key, or the upper soft key label: shift, then the key (or hold the key)" });
+const softKey = (i) => ({ word: "", kind: "fkey", soft: i, anywhere: true });
+const SHIFT = action("shift", () => setShift(!touch.shift), { kind: "shift", modifier: true, tip: "The function printed above a key: shift, then the key (or hold the key)" });
 const ALPHA = action("alpha", () => setAlpha(touch.alpha === "once" ? "lock" : touch.alpha ? null : "once"), {
   kind: "alpha",
   modifier: true,
@@ -169,8 +172,20 @@ const ALPHA = action("alpha", () => setAlpha(touch.alpha === "once" ? "lock" : t
 });
 const X = typed("x", "x", { tex: true, letter: "x", ownLetter: true, second: second("vars", action("vars", () => openView("vars"), { anywhere: true })) });
 
+// nxt: the soft keys' next page, round from the last to the first; shift nxt (prev) the one
+// before. Its letter is b, but in the catalog, which turns alpha on itself so that letters
+// jump, it still turns the pages (keyPressed; shift nxt types B there, which jumps to b)
+const NXT = action("nxt", () => turnPage(1), {
+  kind: "menu",
+  letter: "b",
+  anywhere: true,
+  paging: true,
+  tip: "The soft keys' next page",
+  second: second("prev", action("prev", () => turnPage(-1), { anywhere: true })),
+});
+
 // In RPN (setup's Entry) some keys are others: a key's rpn is what changes, its legends too
-// (keySpec). ans would be level 1, so it's x⇄y; shift + is the stack menu, (−) changes a sign
+// (keySpec). ans would be level 1, so shift S⇔D is x⇄y; shift + is the stack menu, (−) changes a sign
 const STACK_MENU = second("stack", action("stack", () => openMenu("stack"), { anywhere: true }));
 const keySpec = (spec) => (state.rpn && spec.rpn ? { ...spec, ...spec.rpn } : spec); // app.js
 
@@ -181,9 +196,9 @@ const KEYPAD = [
   ALPHA,
   { label: "▲", kind: "nav", repeat: true, nav: "up", action: () => walkTape(-1), tip: "Earlier entries", second: second("pg", action("pg", () => turnPage(-1), { nav: "pgup" })) },
   action("menu", menuKey, { kind: "menu", letter: "a", anywhere: true, tip: "The menus; again, back to the one you were in", second: second("catalog", action("catalog", openCatalog, { anywhere: true })) }),
-  action("esc", escKey, { kind: "esc", nav: "clear", tip: "Back out: alpha, a view, a selection, or the line", second: second("clear", action("clear", clearTapeKey, { anywhere: true })) }),
+  NXT,
 
-  action("trig", () => openMenu("trig"), { kind: "menu", letter: "b", anywhere: true, second: second("hyp", action("hyp", () => openMenu("hyp"), { anywhere: true })) }),
+  action("esc", escKey, { kind: "esc", nav: "clear", tip: "Back out: alpha, a view, a selection, or the line", second: second("clear", action("clear", clearTapeKey, { anywhere: true })) }),
   { label: "◀", kind: "nav", repeat: true, nav: "left", action: () => moveCaret(-1), second: second("⇤", action("⇤", () => caretToEnd(-1), { nav: "home" })) },
   { label: "▼", kind: "nav", repeat: true, nav: "down", action: () => walkTape(1), second: second("pg", action("pg", () => turnPage(1), { nav: "pgdown" })) },
   { label: "▶", kind: "nav", repeat: true, nav: "right", action: () => moveCaret(1), second: second("⇥", action("⇥", () => caretToEnd(1), { nav: "end" })) },
@@ -193,13 +208,13 @@ const KEYPAD = [
   typed("(", "(", { letter: "d", second: second("[", typed("[", "[")) }),
   typed(")", ")", { letter: "e", second: second("]", typed("]", "]")) }),
   typed(",", ",", { letter: "f", second: second(":", typed(":", ":")) }),
-  op("÷", "/", { letter: "g" }),
+  op("÷", "/", { letter: "g", second: second("ln", word("ln", "log(|)", "\\ln\\left(#0\\right)")) }),
 
-  word("ln", "log(|)", "\\ln\\left(#0\\right)", { letter: "h", second: second("eˣ", fn("e^x", "exp(|)", "e^{#0}")) }),
+  action("trig", () => openMenu("trig"), { kind: "menu", letter: "h", anywhere: true, second: second("hyp", action("hyp", () => openMenu("hyp"), { anywhere: true })) }),
   digit("7", "i"),
   digit("8", "j"),
   digit("9", "k"),
-  op("×", "*", { letter: "l" }),
+  op("×", "*", { letter: "l", second: second("eˣ", fn("e^x", "exp(|)", "e^{#0}")) }),
 
   fn("\\pi", "pi", "\\pi", { letter: "m", second: second("i", fn("i", "I", "i")) }),
   digit("4", "n"),
@@ -215,8 +230,13 @@ const KEYPAD = [
 
   X,
   digit("0", "w", { second: second("∞", fn("\\infty", "oo", "\\infty")) }),
-  digit(".", "y"),
-  typed("ans", "ans", { word: "ans", math: "\\mathrm{ans}", letter: "z", tip: "The last result", second: second("E", fn("E", "E", "\\cdot 10^{#0}")), rpn: action("x⇄y", () => stackKeyOp("swap"), { tip: "Swap levels 1 and 2" }) }),
+  digit(".", "y", { second: second("E", fn("E", "E", "\\cdot 10^{#0}")) }),
+  action("S⇔D", swapForm, {
+    letter: "z",
+    tip: "A result exact or as a decimal: the selected one, or the last; with a line typed, evaluates it to a decimal",
+    second: second("ans", typed("ans", "ans", { word: "ans", math: "\\mathrm{ans}" })),
+    rpn: { tip: "Level 1 (or the selected level) exact or as a decimal; with a line typed, pushes it as a decimal", second: second("x⇄y", action("x⇄y", () => stackKeyOp("swap"))) },
+  }),
   action("enter", enter, { kind: "enter", nav: "enter", tip: "Evaluate; on an empty line, the last one again", second: second("≈", action("≈", () => submitApprox())), rpn: { tip: "Push the line; on an empty line, copy level 1 (dup)" } }), // app.js
 ];
 
@@ -272,7 +292,7 @@ function setAlpha(mode) {
 // A key let go: its letter with alpha (a capital with shift too), its shift function
 // with shift, else what it does. mods are the ones on, or the ones a mouse held (clickMod).
 function keyPressed(spec, mods = { shift: touch.shift, alpha: touch.alpha }) {
-  if (spec.soft !== undefined) return pressSoft(spec.soft, mods.shift || touch.upperRow);
+  if (spec.soft !== undefined) return pressSoft(spec.soft);
   if (spec.modifier) {
     if (mods.shift && spec.second) {
       setShift(false);
@@ -281,9 +301,8 @@ function keyPressed(spec, mods = { shift: touch.shift, alpha: touch.alpha }) {
     return run(spec);
   }
   if (touch.alpha && spec.nav === "clear" && !mods.shift && !touch.view?.locked) return setAlpha(null); // esc: out of alpha first
-  if (touch.upperRow && spec.nav === "clear" && !mods.shift) return setUpperRow(false); // then back to F1–F5's own row
-  setUpperRow(false); // any other key: the plain labels again
-  if (mods.alpha && spec.letter) {
+  const paging = spec.paging && touch.view?.locked && !mods.shift; // nxt in the catalog (NXT)
+  if (mods.alpha && spec.letter && !paging) {
     const letter = mods.shift ? spec.letter.toUpperCase() : spec.letter;
     if (touch.shift) setShift(false);
     if (touch.alpha === "once") setAlpha(null);
@@ -381,10 +400,8 @@ function stackKeyOp(op) {
   stackOp(op);
 }
 
-// ◀ ▶: the caret; on a selected result, its form (exact, decimal, degrees); on a selected
-// graph, a pan (app.js)
+// ◀ ▶: the caret; on a selected graph, a pan (app.js)
 function moveCaret(delta) {
-  if (state.selected?.part === "result" && !state.anchor) return cycleView(delta);
   if (sendKey(delta < 0 ? "ArrowLeft" : "ArrowRight")) return;
   focusEditor();
   if (state.mode === "math") mathField.executeCommand(delta < 0 ? "moveToPreviousChar" : "moveToNextChar");
@@ -408,18 +425,25 @@ function caretToEnd(delta) {
   renderStrip();
 }
 
-// The forms a result has, in ◀ ▶ order
-function resultViews(entry) {
-  return ["exact", ...["float", "degrees"].filter((v) => entry?.result?.[v])];
-}
-
-function cycleView(delta) {
-  const entry = entryById(state.selected.id); // app.js
-  const views = resultViews(entry);
-  if (views.length < 2) return flash("This one has no other form");
-  const at = Math.max(0, views.indexOf(entry.view ?? "exact"));
-  entry.view = views[(at + delta + views.length) % views.length];
+// S⇔D, as on a Casio: the selected result (or the entry's whose input is selected), else
+// the last one (in RPN, level 1), exact or as a decimal; from degrees (the d key, or the
+// selection's soft key), exact again. One still being computed shows as a decimal when it
+// comes (or doesn't, pressed twice). With a line typed, it evaluates the line to a decimal
+// (in RPN, pushes it), as shift enter does.
+function swapForm() {
+  if (state.anchor) return flash("S⇔D: one result at a time");
+  if (!state.selected && !editorEmpty()) { // app.js
+    submitApprox(); // app.js
+    return edited();
+  }
+  const id = state.selected?.id ?? (state.rpn ? state.stack.at(-1) : state.entries.findLast((e) => e.result || e.pending)?.id);
+  const entry = id !== undefined && entryById(id); // app.js
+  if (entry?.pending) return (entry.approx = !entry.approx);
+  if (!entry?.result) return flash(state.selected ? "This one has no result" : "No result yet");
+  if (!entry.result.float && (entry.view ?? "exact") === "exact") return flash("This one has no other form");
+  entry.view = (entry.view ?? "exact") === "exact" ? "float" : "exact";
   replaceEntryNode(entry); // app.js; keeps the selection
+  renderStatus(); // the hint names the form showing
 }
 
 // ▲ ▼: the keyboard's ↑ ↓, which select earlier entries (enter then inserts one)
@@ -462,8 +486,9 @@ function enter() {
 // --- the soft keys -----------------------------------------------------------------------
 //
 // What they show, first that applies: the view's own, what can be done with the selected
-// entry, completions of the name being typed, or the menu last opened. A page is ten:
-// F1–F5, then shift F1–F5; more pages show as dots, and shift ▲ ▼ (or a swipe) turns them.
+// entry, completions of the name being typed, or the menu last opened. A page is five,
+// F1–F5; more pages show as dots, and nxt (shift: prev) turns them, as do shift ▲ ▼ and a
+// swipe on the labels.
 
 // The menu key: the menu of menus; from it, back to the menu that was showing; from a menu
 // opened in another one, up to that one
@@ -479,22 +504,25 @@ function menuKey() {
     touch.path = touch.path.slice(0, -1);
   } else if (touch.lastPath) touch.path = touch.lastPath;
   touch.menuShown = true;
+  touch.softFor = ""; // a menu opens on its first page
   savePath();
   renderStrip();
 }
 
-// A menu, from its key (trig, shift =) or from another menu's soft key (from: the path to it)
+// A menu, from its key (trig, shift =) or from another menu's soft key (from: the path to it),
+// on its first page; its key again, while it shows, turns the page as nxt does
 function openMenu(name, { from = null } = {}) {
   if (!MENUS) return;
   if (!isMenu(name)) return flash(`menus.json has no menu called ${name}`);
+  const path = name === "top" ? ["top"] : from && !from.includes(name) ? [...from, name] : ["top", name];
+  const same = softContext().id === `menu:${path.join("/")}`;
   if (touch.view) closeView();
   if (state.selected) select(null);
-  const path = name === "top" ? ["top"] : from && !from.includes(name) ? [...from, name] : ["top", name];
-  const same = touch.menuShown && path.join() === touch.path.join();
   touch.path = path;
   touch.menuShown = true;
   savePath();
-  if (same) return turnPage(1); // its key again: the next page, if it has one
+  if (same) return turnPage(1);
+  touch.softFor = "";
   renderStrip();
 }
 
@@ -529,9 +557,9 @@ function softContext() {
 
 // The selection's actions (app.js) on the soft keys, each by its keyboard key in a place of
 // its own, so a key means the same as the selection moves and changes: insert (browsing) or
-// copy (selecting) on F1, select or LaTeX on F2, a graph's zoom on F3 F4 (shift F3: back to
-// the start) or a level's roll and edit, delete (drop) always on F5
-const SELECTION_SLOTS = { "⏎": 0, c: 0, "⇧↑": 1, "⇧C": 1, "+": 2, r: 2, "−": 3, e: 3, "⌫": 4, 0: 7 };
+// copy (selecting) on F1, select or LaTeX on F2, a result in degrees on F3, a graph's zoom
+// on F3 F4 (nxt F3: back to the start) or a level's roll and edit, delete (drop) always on F5
+const SELECTION_SLOTS = { "⏎": 0, c: 0, "⇧↑": 1, "⇧C": 1, "+": 2, r: 2, d: 2, "−": 3, e: 3, "⌫": 4, 0: 7 };
 
 function selectionKeys() {
   const keys = [];
@@ -559,7 +587,7 @@ function completions() {
   return [...names]
     .filter((n) => n.startsWith(prefix) && (n !== prefix || functions.has(n)))
     .sort((a, b) => mine.has(b) - mine.has(a) || a.length - b.length || a.localeCompare(b))
-    .slice(0, 2 * PAGE)
+    .slice(0, COMPLETIONS)
     .map((name) => ({ name, fn: functions.has(name), start }));
 }
 
@@ -569,13 +597,13 @@ function insertSuggestion(s) {
   edited();
 }
 
-function softLabel(spec, i, upper) {
+function softLabel(spec, i) {
   if (!spec) return el("span", "sk empty");
   const b = el("button", ["key", "sk", spec.danger && "danger", spec.on && "on", spec.submenu && "submenu"].filter(Boolean).join(" "));
   b.type = "button";
   b.tabIndex = -1;
   label(b, spec);
-  keySpecs.set(b, { softLabel: i, upper });
+  keySpecs.set(b, { softLabel: i });
   return b;
 }
 
@@ -584,43 +612,29 @@ function renderSoft() {
   const context = softContext();
   if (context.id !== touch.softFor) {
     touch.softFor = context.id;
-    touch.upperRow = false; // another menu (or view, or the completions): its plain row first
-    touch.softPage = 0;
+    touch.softPage = 0; // another menu (or view, or the completions): its first page
   }
   const pages = Math.max(1, Math.ceil(context.keys.length / PAGE));
   touch.softPage %= pages;
   touch.soft = context.keys.slice(touch.softPage * PAGE, (touch.softPage + 1) * PAGE);
-  const upper = el("div", "row upper");
-  const lower = el("div", "row lower");
-  for (let i = 0; i < SOFT_KEYS; i++) {
-    lower.append(softLabel(touch.soft[i], i, false));
-    upper.append(softLabel(touch.soft[SOFT_KEYS + i], i, true));
-  }
+  const row = el("div", "row");
+  for (let i = 0; i < SOFT_KEYS; i++) row.append(softLabel(touch.soft[i], i));
   const dots = el("div", "pages");
   if (pages > 1) {
     dots.setAttribute("aria-label", `Page ${touch.softPage + 1} of ${pages}`);
     for (let p = 0; p < pages; p++) dots.append(el("span", p === touch.softPage ? "dot on" : "dot"));
   }
-  softEl.replaceChildren(upper, lower, dots);
-  softEl.classList.toggle("shifted", touch.shift || touch.upperRow);
+  softEl.replaceChildren(row, dots);
+  softEl.classList.toggle("more", pages > 1);
   statusEl.querySelector(".ind").textContent = context.name.toUpperCase() + (pages > 1 ? ` ${touch.softPage + 1}/${pages}` : "");
 }
 
-// F1–F5 (the upper row with shift, or while it's the row last picked from), or a tap on a
-// label. The row picked from stays lit, so the next one comes from it too, until another key
-// (or esc, or another menu) brings back the plain row.
-function pressSoft(i, upper = touch.shift || touch.upperRow) {
-  const spec = touch.soft[(upper ? SOFT_KEYS : 0) + i];
-  touch.upperRow = upper && !!spec;
+// F1–F5, or a tap on a label (shift lets go: the soft keys have one function each)
+function pressSoft(i) {
+  const spec = touch.soft[i];
   if (touch.shift) setShift(false);
   if (touch.alpha === "once") setAlpha(null);
   if (spec) activate(spec);
-  renderSoft();
-}
-
-function setUpperRow(on) {
-  if (touch.upperRow === on) return;
-  touch.upperRow = on;
   renderSoft();
 }
 
@@ -1198,18 +1212,17 @@ function renderStatus() {
 
 // Nothing else to say: how to work a view or select mode, a selected result's forms, or
 // (nothing on the tape yet) where the menus are
+const NAMES = { exact: "exact", float: "decimal", degrees: "degrees" };
+
 function statusHint() {
   const hint = el("span", "hint");
   const entry = state.selected?.part === "result" && !state.anchor && entryById(state.selected.id);
   if (touch.view) hint.textContent = viewHint(touch.view);
   else if (state.anchor) hint.textContent = "▲ ▼ more · esc back";
-  else if (entry && resultViews(entry).length > 1) {
-    const names = { exact: "exact", float: "decimal", degrees: "degrees" };
-    hint.append("◀ ▶ ");
-    resultViews(entry).forEach((v, i) => {
-      if (i) hint.append(" · ");
-      hint.append(v === (entry.view ?? "exact") ? el("b", "", names[v]) : names[v]);
-    });
+  else if (entry?.result?.float) {
+    const showing = (v) => (v === (entry.view ?? "exact") ? el("b", "", NAMES[v]) : NAMES[v]);
+    hint.append("S⇔D ", showing("exact"), " · ", showing("float"));
+    if (entry.view === "degrees") hint.append(" · ", showing("degrees"));
   } else if (state.rpn && !state.stack.length) hint.textContent = "3 enter 4 + · menu: help";
   else if (!state.entries.length) hint.textContent = "menu: the menus, and help";
   return hint;
@@ -1224,8 +1237,8 @@ function renderStrip() {
 
 // --- pressing ------------------------------------------------------------------------
 //
-// Keys act when let go. Held, a key repeats (⌫, the arrows) or does its shift function
-// (a soft key, its upper label); one with neither says what it does on the status line.
+// Keys act when let go. Held, a key repeats (⌫, the arrows) or does its shift function;
+// one with neither says what it does on the status line (the soft keys just act).
 // One key at a time. A sideways drag on the soft keys' labels turns the page. With a
 // mouse, shift-click is shift and option-click alpha (`clickMod`).
 
@@ -1253,11 +1266,9 @@ function onPointerDown(e) {
       press.timer = setTimeout(repeat, REPEAT_MS[1]);
     };
     press.timer = setTimeout(repeat, REPEAT_MS[0]);
-  } else if (spec.soft !== undefined) hold(() => pressSoft(spec.soft, true));
-  else if (!spec.modifier && spec.softLabel === undefined && (spec.second || spec.tip)) {
+  } else if (!spec.modifier && spec.soft === undefined && spec.softLabel === undefined && (spec.second || spec.tip)) {
     hold(() => {
       if (!spec.second) return flash(spec.tip);
-      setUpperRow(false);
       if (touch.shift) setShift(false);
       if (touch.alpha === "once") setAlpha(null);
       run(spec.second);
@@ -1284,7 +1295,7 @@ function onPointerUp(e) {
   clearTimeout(press.timer);
   press.key.classList.remove("down");
   if (press.held) return;
-  if (press.spec.softLabel !== undefined) return pressSoft(press.spec.softLabel, press.spec.upper);
+  if (press.spec.softLabel !== undefined) return pressSoft(press.spec.softLabel);
   keyPressed(press.spec, clickMod(e));
 }
 

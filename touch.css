@@ -16,8 +16,6 @@
   --rule: rgba(35, 40, 31, 0.16);
   --soft-bg: #23281f;
   --soft-text: #c9cdc0;
-  --soft-dim: #4c5446; /* the row of labels F1–F5 don't do (shift's, until shift) */
-  --soft-dim-bg: rgba(35, 40, 31, 0.13);
   --key: #3b3e44;
   --key-text: #ecedef;
   --hi: rgba(255, 255, 255, 0.06);
@@ -118,13 +116,10 @@ main {
 }
 .screen .status .ind { flex: none; }
 
-/* bottom: the soft keys' labels, two rows over F1–F5 (the keypad's first row), in its
-   columns. The row F1–F5 do now is lit (dark labels), the other dim (gray): the lower one,
-   or with shift on, the upper one */
+/* bottom: the soft keys' labels, one row over F1–F5 (the keypad's first row), in its
+   columns, as on the HP 48G; dots under them when nxt has more pages */
 .screen .softline {
   position: relative;
-  display: grid;
-  gap: 3px;
   margin: 0 -6px; /* to the screen's edges, which line up with the keypad's */
   padding: 2px 0 11px;
   touch-action: pan-y;
@@ -136,11 +131,8 @@ main {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--gap);
 }
-.screen .softline .upper,
-.screen .softline.shifted .lower { --sk-bg: var(--soft-dim-bg); --sk-text: var(--soft-dim); }
-.screen .softline.shifted .upper { --sk-bg: var(--soft-bg); --sk-text: var(--soft-text); }
 .screen .softline .sk {
-  height: 24px;
+  height: 26px;
   min-width: 0;
   padding: 0 2px;
   border: 0;
@@ -154,9 +146,7 @@ main {
   text-overflow: ellipsis;
   touch-action: none;
 }
-.screen .softline .upper .sk { height: 18px; font-size: 11.5px; }
 .screen .softline .sk .katex { font-size: 1.05em; }
-.screen .softline .upper .sk .katex { font-size: 1em; }
 .screen .softline .sk.empty { background: transparent; }
 .screen .softline .sk.danger { text-decoration: underline; text-underline-offset: 3px; }
 .screen .softline .sk.down { opacity: 0.7; }
@@ -261,7 +251,6 @@ html.typing #keypad .grid { display: none; }
   #keypad .key .l2 { left: 4px; }
   #keypad .key .la { right: 4px; }
   .screen .softline .sk { font-size: 11.5px; }
-  .screen .softline .upper .sk { font-size: 10px; }
 }
 
 /* a phone on its side: the screen beside the keypad, both the full height */

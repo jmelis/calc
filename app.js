@@ -302,6 +302,7 @@ function selectionActions() {
   } else {
     add("⏎", "Insert", insertSelected);
     add("⇧↑", "Select", startRange);
+    if (part === "result" && entryById(id)?.result?.degrees) add("d", entryById(id).view === "degrees" ? "Exact" : "Degrees", () => toggleView("degrees"));
     if (part === "graph") {
       add("+", "Zoom in", () => graphKey(id, "+")); // graph.js
       add("−", "Zoom out", () => graphKey(id, "-"));

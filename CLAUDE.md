@@ -47,9 +47,9 @@ menus.json: the keypad's soft menus (data only, fetched by keypad.js)
 | File | Role |
 | --- | --- |
 | `app.js` | The content: the tape (rendering, selection, copy; in RPN the stack, `renderStack`), the input (text `<input>` or MathLive `<math-field>`), its keyboard handling (which the keypad's keys go through too), the preview, commands, `insertKey` (the keypad's function keys), RPN's keys (`stackPattern`, `stackKey`, `stackOp`, `rpnKey`), and what the views list and do (`catalogEntries`, `renderCatalogEntry`, `insertCatalogEntry`, `memoryState`, `requestVariables`, `forgetVariable`, `insertName`; `panels` holds the views' openers, set by keypad.js) |
-| `menus.json` | The keypad's soft menus, meant to be edited by hand (its `about` says how): `top` (what the menu key shows), `menus` by name (rows of five: F1–F5, then shift F1–F5, more rows for more pages; `null` an empty slot) and `keys` (what a name inserts: `label` or `tex`, `insert` with `\|` the cursor, `math`; a function needs no entry). A name is a menu, a view (`vars`, `catalog`, `help`, `setup`), a stack operation (keypad.js's `STACK_ITEMS`) or a key. The trig key opens `trig`, shift trig `hyp`, shift = `test`, in RPN shift + `stack`. `tests/test_menus.py` checks every name resolves. `tools/menus.html` edits it by drag and drop (under `make serve`; not deployed), and writes it in the same layout (`format`) |
+| `menus.json` | The keypad's soft menus, meant to be edited by hand (its `about` says how): `top` (what the menu key shows), `menus` by name (rows of five, a row to a page: F1–F5, nxt for the next row; `null` an empty slot) and `keys` (what a name inserts: `label` or `tex`, `insert` with `\|` the cursor, `math`; a function needs no entry). A name is a menu, a view (`vars`, `catalog`, `help`, `setup`), a stack operation (keypad.js's `STACK_ITEMS`) or a key. The trig key opens `trig`, shift trig `hyp`, shift = `test`, in RPN shift + `stack`. `tests/test_menus.py` checks every name resolves. `tools/menus.html` edits it by drag and drop (under `make serve`; not deployed), and writes it in the same layout (`format`) |
 | `latex.js` | LaTeX → calculator syntax, for the math input. Reads three dialects: what MathLive writes (`\frac37`, letters run together), what `preview.py` writes (when switching text → math), and what SymPy prints (results inserted from the tape) |
-| `keypad.js` | The calculator: a screen (status line, tape, input, two rows of soft key labels) over 40 equal keys (`KEYPAD`, five by eight, the soft keys F1–F5 its first row) with shift and alpha, the soft menus read from `menus.json`, `abc` (system keyboard), and the views that take the screen over (`VIEWS`: setup, vars, the catalog with its help pages, help) as app.js's panels. In RPN some keys are others (a key's `rpn`, `keySpec`). Drives app.js's own functions |
+| `keypad.js` | The calculator: a screen (status line, tape, input, a row of soft key labels) over 40 equal keys (`KEYPAD`, five by eight, the soft keys F1–F5 its first row) with shift and alpha, the soft menus read from `menus.json`, `abc` (system keyboard), and the views that take the screen over (`VIEWS`: setup, vars, the catalog with its help pages, help) as app.js's panels. In RPN some keys are others (a key's `rpn`, `keySpec`). Drives app.js's own functions |
 | `app.css`, `touch.css` | The content (tape, results, preview, input line), and what holds it: the screen, the soft keys' labels, the keys and the views. One look: graphite keys and an LCD, the same by day and by night; `.screen` sets the content's colour tokens (`--text`, `--muted`, …) to the LCD's ink |
 | `graph.js` | `iplot` graphs on the tape: draws Python's samples with uPlot (fetched on the first graph), asks for new samples when zoomed or panned, keys for a selected graph, x = 0 and y = 0 drawn under the curves (`drawAxisLines`) |
 | `backend.js` | Plays the part a server would: keeps the tape and the stack (RPN), saves them and the pickled variables in IndexedDB, runs and restarts the worker, defers previews while computing, keeps the undo stack |
@@ -149,20 +149,21 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
   the stack on an empty line or after a number or a name (`onStack`, which pushes it first; `=`
   after a name types, so `a = 3` assigns and `a =` ⏎ stores level 1); anything else types, so a
   formula starting with a bracket is written out and pushed whole. ⏎ on an empty line is dup, ⌫
-  drop, ▶ (→) swap; ans becomes x⇄y, shift + the `stack` menu, shift − +/−; a selected level's
+  drop, ▶ (→) swap; shift S⇔D is x⇄y (rather than ans), shift + the `stack` menu, shift − +/−; S⇔D flips level 1; a selected level's
   soft keys are pick (⏎), roll, edit, drop. A line that fails comes back to the input.
 - **The keypad** (`keypad.js`, `touch.css`): the only layout, on every device (on a big screen,
   a 480px column). The page is a calculator meant to be buildable as it is: a
   screen, holding a status line (shift/alpha, messages with *stop* and *undo* links,
-  what the soft keys show), the tape, the input and two rows of soft key labels on its bottom edge
-  (in the keys' columns: F1–F5 do the lower row, shift F1–F5 or holding the key the upper one, as
-  on the R47; a label can be tapped too; the row picked from stays lit, `upperRow`, until another
-  key, esc or another menu), then 40 equal keys, five by eight:
-  `F1–F5`, `shift alpha ▲ menu esc`, `trig ◀ ▼ ▶ ⌫`, `^ ( ) , ÷`, `ln 7 8 9 ×`, `π 4 5 6 −`,
-  `= 1 2 3 +`, `x 0 . ans enter`. Each key prints its shift function (top left, `second`: √ [ ] :
-  eˣ i (−) ≤≠ ∞ E ≈, chars on alpha, clear (the tape) on esc, undo on ⌫, hyp on trig, catalog on menu, vars on
-  x, pg/⇤/⇥ on the arrows) and its alpha letter (top right, `letter`): a on menu, b on trig,
-  c–v five to a row, w y z on 0 . ans (x has its own key, `ownLetter`). Neither the arrows nor the
+  what the soft keys show, with the page: `TRIG 1/2`), the tape, the input and one row of soft key
+  labels on its bottom edge (in the keys' columns, F1–F5 under them; a label can be tapped too;
+  shift F is F), then 40 equal keys, five by eight:
+  `F1–F5`, `shift alpha ▲ menu nxt`, `esc ◀ ▼ ▶ ⌫`, `^ ( ) , ÷`, `trig 7 8 9 ×`, `π 4 5 6 −`,
+  `= 1 2 3 +`, `x 0 . S⇔D enter`. Each key prints its shift function (top left, `second`: √ [ ] :
+  ln eˣ i (−) ≤≠ ∞ E ans ≈, chars on alpha, clear (the tape) on esc, undo on ⌫, hyp on trig, catalog on menu,
+  prev on nxt, vars on x, pg/⇤/⇥ on the arrows) and its alpha letter (top right, `letter`): a on
+  menu, b on nxt, c–v five to a row, w y z on 0 . S⇔D (x has its own key, `ownLetter`). 40 keys
+  leave one letter short with nxt a key, hence b on it, as on the HP 48G; in the catalog (A-LOCK
+  by itself) nxt still pages (`paging`), and shift nxt types B. Neither the arrows nor the
   soft keys type letters: the caret moves in A-LOCK, and completions show while typing in alpha.
   A space, quotes, `_ $ ;` and the rare characters are in the `chars` menu (shift alpha), with
   Greek letters (`greek`: names SymPy prints as Greek; λ is `lamda`, which preview.py's `GREEK`
@@ -173,11 +174,15 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
   actions (`selectionKeys`, from `selectionActions`), completions of the name being typed (2+
   letters; until a menu is asked for, `menuShown`), or the menu last opened (`touch.path`: the
   menu key goes up a level, and from the top back to where it was; a menu opened from another
-  pushes onto it), ten to a page (`PAGE`), with a dot per page when there are more: shift ▲ ▼,
-  the menu's key again, or a swipe turns the page. `▲ ▼` are the keyboard's ↑ ↓ (walk the tape);
-  `◀ ▶` on a selected result flip it between exact, decimal and degrees (`cycleView`; on a
-  graph they pan); shift enter evaluates to a decimal (app.js's `submitApprox`, also Shift+⏎ on a
-  keyboard: the `pending` entry carries `approx`), or on an empty line flips the last result.
+  pushes onto it), five to a page (`PAGE`, as on the HP 48G), with a dot per page when there are
+  more: nxt (round from the last; shift nxt, prev, back), shift ▲ ▼, the menu's key again while it
+  shows, or a swipe turns the page; a menu opened by its key starts on its first page. `▲ ▼` are
+  the keyboard's ↑ ↓ (walk the tape); `◀ ▶` move the caret (on a graph they pan). **S⇔D**
+  (`swapForm`, as on a Casio) flips the selected result, or else the last one (level 1 in RPN),
+  between exact and decimal (from degrees: exact); one still computing gets `approx`, so it comes
+  as a decimal; with a line typed it evaluates it to a decimal, as shift enter does (app.js's
+  `submitApprox`, also Shift+⏎ on a keyboard: the `pending` entry carries `approx`, and on an empty
+  line it flips the last result). Degrees are a selected result's soft key (`d`).
   **Views** (`VIEWS`): setup (`settings`), `vars`, `catalog` and help take the screen over,
   between the status line and the soft keys, as a TI-84's menus do, and are worked by keys alone,
   so they'd work on a device without a touch screen (`tests/keypad.mjs` checks): ▲ ▼ move (round
@@ -209,13 +214,14 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
   finger and pinch with two (`touchToMove` in graph.js, touch pointers only).
 - **A selection's actions** come from `selectionActions()`, each with the key that does the
   same on a keyboard; the soft keys show them, each in a slot of its own (`SELECTION_SLOTS`), so
-  F5 is always delete. Two steps: browsing (▲ ▼ move one item: insert, select, delete) and
+  F5 is always delete. Two steps: browsing (▲ ▼ move one item: insert, select, degrees for a
+  real result, delete) and
   select mode (`state.anchor` set: the *select* soft key or Shift+↑/↓ fixes one end, ▲ ▼ or a
   tap move the other, ◀ ▶ do nothing; copy, LaTeX, delete; esc back to browsing). A copy takes
   exactly what's highlighted (`selectedParts`, `cellText`, `cellLatex`: one item as it is, a
   result as shown; several a line each) and goes back to the line. Flash messages ending in
   "· ⌃Z undo" (`UNDO_HINT`) get an *undo* link on the status line and stay 5 s instead of 1.5.
-- **Help** (`:help`, menu then shift F5) is static HTML in `index.html` (`#help`, hidden). It's
+- **Help** (`:help`, menu, nxt, F5) is static HTML in `index.html` (`#help`, hidden). It's
   the user's manual: keep it in step with the syntax, short and with examples. The help view
   shows it a section at a time, so keep it in `<section data-tab="…">`s, each with its `<h2>`, ten
   at most (the soft keys).
@@ -301,7 +307,7 @@ clean, call `backend.stopWorker()` and delete the `calc` database, then reload.
 | `x^2 = 4`, `solve(x^2 = 2, x)` | Other `=` is an equation, also inside calls (keyword arguments excepted) |
 | `ans`, `$3` | Last result; result of entry 3. A leading `+ * / ^ -` continues from `ans` (`--5` types `-5`) |
 | `sin(30°)` | Degrees |
-| `1E3`, `6.02E23` | A power of ten (shift `ans` on the keypad). With no decimal point or negative exponent it stays exact: `1E3` is 1000, `6.02E23` a float (`exact_e_notation`) |
+| `1E3`, `6.02E23` | A power of ten (shift `.` on the keypad). With no decimal point or negative exponent it stays exact: `1E3` is 1000, `6.02E23` a float (`exact_e_notation`) |
 | `e`, `I`, `pi`, `oo` | Constants (`e` is `E`) |
 | `M[1, 2]`, `M[[1, 2], [3, 4]]`, `V[1, 2]` | A matrix row, a matrix from rows, a column vector (`matrices.py`) |
 | `A[0, 1] = 5`, `A[1, :] = M[7, 8]`, `v[0] = 9` | Change part of a defined value (shows the whole value; earlier `$n` keep theirs) |
