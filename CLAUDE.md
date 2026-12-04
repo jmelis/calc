@@ -234,6 +234,8 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
 
 ## Conventions
 
+- **Git: no pull requests.** Commit and push straight to `main` (which deploys), whatever branch a
+  session was told to develop on; don't open PRs for this project.
 - No build step, no framework, no npm dependencies: plain scripts loaded by `index.html`.
   Third-party code comes from jsDelivr with exact versions: Pyodide in `worker.js`, KaTeX in
   `index.html`, MathLive in `app.js`, uPlot in `graph.js`.
