@@ -90,7 +90,7 @@ check((await now()).input === "BIEanslog(exp())", "alpha shift: a capital; shift
 await key("esc");
 
 // the menus: the menu key lists them, a page at a time: nxt the next, shift nxt (prev) back,
-// round from the last to the first; F picks one, menu goes back up and back again
+// round from the last to the first; F picks one, menu goes back up, then turns the page
 await keys("menu");
 s = await now();
 check(s.path === "top" && s.soft.length === 5 && s.soft[0] === "calc" && s.page === 0, "menu: the menu of menus", s);
@@ -109,9 +109,13 @@ check((await now()).path === "top/alg", "F2: alg", await now());
 await key("F1");
 check((await now()).input === "solve(, x)", "alg F1: solve", await now());
 await keys("esc", "menu");
-check((await now()).path === "top", "menu: up to the top", await now());
+s = await now();
+check(s.path === "top" && s.page === 0, "menu: up to the top, its first page", s);
 await key("menu");
-check((await now()).path === "top/alg", "menu again: back to alg", await now());
+s = await now();
+check(s.path === "top" && s.soft[0] === "trig", "menu again: its next page", s);
+await key("menu");
+check((await now()).soft[0] === "calc", "menu again: round to the first", await now());
 
 // trig and shift trig; a page stays until it's turned, the key again turns it, and the key
 // opens its menu on the first page; shift F is F

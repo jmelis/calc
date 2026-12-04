@@ -173,10 +173,11 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
   keyPressed takes). The soft keys show, first that applies: the view's own, the selected entry's
   actions (`selectionKeys`, from `selectionActions`), completions of the name being typed (2+
   letters; until a menu is asked for, `menuShown`), or the menu last opened (`touch.path`: the
-  menu key goes up a level, and from the top back to where it was; a menu opened from another
-  pushes onto it), five to a page (`PAGE`, as on the HP 48G), with a dot per page when there are
-  more: nxt (round from the last; shift nxt, prev, back), shift ▲ ▼, the menu's key again while it
-  shows, or a swipe turns the page; a menu opened by its key starts on its first page. `▲ ▼` are
+  menu key shows the top, or goes up a level from a menu opened from another, which pushes onto
+  it), five to a page (`PAGE`, as on the HP 48G), with a dot per page when there are
+  more: nxt (round from the last; shift nxt, prev, back), shift ▲ ▼, the menu's key (menu, trig…)
+  again with nothing typed or picked since (`menuShown`), or a swipe turns the page; a menu opened
+  by its key starts on its first page. `▲ ▼` are
   the keyboard's ↑ ↓ (walk the tape); `◀ ▶` move the caret (on a graph they pan). **S⇔D**
   (`swapForm`, as on a Casio) flips the selected result, or else the last one (level 1 in RPN),
   between exact and decimal (from degrees: exact); one still computing gets `approx`, so it comes

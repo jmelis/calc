@@ -35,7 +35,6 @@ const PAGE_ROWS = 6; // shift ▲ ▼ in a list
 
 const touch = {
   path: ["top"], // the menus from the top one to the one the soft keys show
-  lastPath: null, // where the menu key goes back to from the top
   menuShown: false, // the menu was asked for: it shows instead of completions until the next edit
   softPage: 0, // the page of the soft keys' list
   softFor: "", // what the soft keys showed, to start a new context on its first page
@@ -195,7 +194,7 @@ const KEYPAD = [
   SHIFT,
   ALPHA,
   { label: "▲", kind: "nav", repeat: true, nav: "up", action: () => walkTape(-1), tip: "Earlier entries", second: second("pg", action("pg", () => turnPage(-1), { nav: "pgup" })) },
-  action("menu", menuKey, { kind: "menu", letter: "a", anywhere: true, tip: "The menus; again, back to the one you were in", second: second("catalog", action("catalog", openCatalog, { anywhere: true })) }),
+  action("menu", menuKey, { kind: "menu", letter: "a", anywhere: true, tip: "The menus; again, their next page", second: second("catalog", action("catalog", openCatalog, { anywhere: true })) }),
   NXT,
 
   action("esc", escKey, { kind: "esc", nav: "clear", tip: "Back out: alpha, a view, a selection, or the line", second: second("clear", action("clear", clearTapeKey, { anywhere: true })) }),
@@ -490,32 +489,29 @@ function enter() {
 // F1–F5; more pages show as dots, and nxt (shift: prev) turns them, as do shift ▲ ▼ and a
 // swipe on the labels.
 
-// The menu key: the menu of menus; from it, back to the menu that was showing; from a menu
-// opened in another one, up to that one
+// The menu key: the menu of menus, on its first page; pressed again (nothing typed or picked
+// since: menuShown), its next page, as a menu's own key does; from a menu opened in another
+// one, up to that one
 function menuKey() {
   const showing = softContext().id.startsWith("menu:");
+  const again = showing && touch.menuShown && touch.path.length === 1;
   if (touch.view) closeView();
   if (state.selected) select(null);
-  if (!showing) {
-    if (touch.path.length > 1) touch.lastPath = touch.path;
-    touch.path = ["top"];
-  } else if (touch.path.length > 1) {
-    touch.lastPath = touch.path;
-    touch.path = touch.path.slice(0, -1);
-  } else if (touch.lastPath) touch.path = touch.lastPath;
   touch.menuShown = true;
+  if (again) return turnPage(1);
+  touch.path = showing && touch.path.length > 1 ? touch.path.slice(0, -1) : ["top"];
   touch.softFor = ""; // a menu opens on its first page
   savePath();
   renderStrip();
 }
 
 // A menu, from its key (trig, shift =) or from another menu's soft key (from: the path to it),
-// on its first page; its key again, while it shows, turns the page as nxt does
+// on its first page; its key again (nothing typed or picked since), the page after, as nxt
 function openMenu(name, { from = null } = {}) {
   if (!MENUS) return;
   if (!isMenu(name)) return flash(`menus.json has no menu called ${name}`);
   const path = name === "top" ? ["top"] : from && !from.includes(name) ? [...from, name] : ["top", name];
-  const same = softContext().id === `menu:${path.join("/")}`;
+  const same = touch.menuShown && softContext().id === `menu:${path.join("/")}`;
   if (touch.view) closeView();
   if (state.selected) select(null);
   touch.path = path;
