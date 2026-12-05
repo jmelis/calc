@@ -50,6 +50,11 @@ const now = () =>
     query: touch.view?.query ?? null,
     names: state.names.defined,
   }));
+const buzzes = () => page.evaluate(() => window.buzzes);
+await page.evaluate(() => {
+  window.buzzes = 0;
+  navigator.vibrate = () => (window.buzzes++, true); // counted, as Android would vibrate
+});
 const settle = (what, arg) => page.waitForFunction(what, arg, { timeout: 10000 });
 const last = () => page.evaluate(() => state.entries.at(-1));
 
@@ -249,6 +254,32 @@ check((await page.evaluate(() => touch.view?.section)) === 0, "help: F1 its firs
 await keys("menu", "nxt", "F4");
 s = await now();
 check(s.view === "settings" && s.row === "Input", "setup opens", s);
+// haptics: a tick for each key, as many as taps; setup turns them off
+let before = await buzzes();
+await keys("▼", "▼");
+check((await buzzes()) === before + 2 && (await now()).row === "Haptics", "haptics: a tick a key", await buzzes());
+await key("▶");
+s = await page.evaluate(() => [touch.haptics, localStorage.getItem("calc.haptics")]);
+check(s[0] === false && s[1] === "off", "setup: Haptics off, and kept", s);
+before = await buzzes();
+await keys("▼", "▲");
+check((await buzzes()) === before, "haptics off: no ticks", await buzzes());
+await key("◀");
+check((await page.evaluate(() => touch.haptics)) === true, "setup: Haptics on again", null);
+// iOS: no Vibration API, so a hidden switch is toggled; the caret stays in the line
+s = await page.evaluate(() => {
+  const vibrate = navigator.vibrate;
+  navigator.vibrate = undefined;
+  closeView();
+  focusEditor();
+  buzz();
+  const box = document.querySelector(".haptic input[switch]");
+  const out = [box?.checked, document.activeElement === editorElement()];
+  navigator.vibrate = vibrate;
+  return out;
+});
+check(s[0] === true && s[1], "haptics without vibrate: the switch toggles, the focus stays", s);
+await keys("menu", "nxt", "F4");
 await key("esc");
 check((await now()).view === null, "setup: esc goes back", await now());
 

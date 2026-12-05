@@ -407,3 +407,7 @@ html.typing #keypad .grid { display: none; }
   .screen .view .line .summary { -webkit-line-clamp: 1; }
   .screen .view .row { min-height: 24px; padding: 3px 6px; }
 }
+
+/* haptics on iOS: the hidden switch whose toggling ticks the Taptic Engine (keypad.js's buzz).
+   Out of sight but rendered, since a display: none one doesn't tick */
+.haptic { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }

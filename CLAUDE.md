@@ -212,7 +212,13 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
   it. Short screens (a phone on its side) put the keypad beside the screen, without legends. Key
   handling is pointer events on `#keypad` and the labels, acting on release; `touchstart` is
   `preventDefault`ed on keys (no double-tap zoom, no focus change). `iplot` graphs pan with one
-  finger and pinch with two (`touchToMove` in graph.js, touch pointers only).
+  finger and pinch with two (`touchToMove` in graph.js, touch pointers only). **Haptics** (setup;
+  `touch.haptics`, saved as `calc.haptics`, on by default): `buzz` on each key pressed by touch
+  (not a mouse), on release, a held key's repeats and its shift function, and a swipe's page turn.
+  `navigator.vibrate` where there is one (Android); iOS has none, so a hidden
+  `<input type=checkbox switch>` is toggled through its label, which iOS 18+ answers with a
+  Taptic tick, but only inside a tap's handler (so no ticks on repeats there), and not if it's
+  `display: none`.
 - **A selection's actions** come from `selectionActions()`, each with the key that does the
   same on a keyboard; the soft keys show them, each in a slot of its own (`SELECTION_SLOTS`), so
   F5 is always delete. Two steps: browsing (▲ ▼ move one item: insert, select, degrees for a

@@ -46,6 +46,7 @@ const touch = {
   view: null, // the view taking the screen over: {name, index, ...} (VIEWS)
   switching: false, // moving the focus on purpose: not the system keyboard going away
   resetArmed: 0, // until when setup's Reset needs only a second enter
+  haptics: localStorage.getItem("calc.haptics") !== "off", // a tick under the finger on each key (buzz)
   keyRepeat: false, // a keyboard's key held down, repeating (onKeyboard)
 };
 const keySpecs = new WeakMap(); // button -> its key
@@ -962,6 +963,7 @@ function settingsRows() {
   return [
     { label: "Input", options: ["text", "math"], value: state.mode, set: (mode) => setMode(mode).then(() => touch.view?.name === "settings" && renderView()) },
     { label: "Entry", options: ["algebraic", "RPN"], value: state.rpn ? "RPN" : "algebraic", set: (mode) => setEntry(mode === "RPN") },
+    { label: "Haptics", options: ["on", "off"], value: touch.haptics ? "on" : "off", set: setHaptics },
     { label: "Variables", go: "shift x", run: () => openView("vars") },
     { label: "Catalog", go: "shift menu", run: openCatalog },
     { label: "Help", go: "menu", run: () => openView("help") },
@@ -1231,6 +1233,46 @@ function renderStrip() {
   renderSoft();
 }
 
+// --- haptics: a tick under the finger --------------------------------------------------
+//
+// Android has the Vibration API. iOS has none, but since iOS 18 Safari ticks the Taptic
+// Engine when a switch (<input type=checkbox switch>) is toggled, also by a script while a
+// tap is being handled: a hidden one, toggled through its label, is the tick. So on an
+// iPhone it comes on release (the keys act then, and the tap still counts as the user's),
+// not for a held key's repeats; with System Haptics off it's silent. Touch only: a mouse
+// click on a computer gets none.
+
+let hapticLabel = null;
+
+function buzz() {
+  if (!touch.haptics) return;
+  if (typeof navigator.vibrate === "function") {
+    navigator.vibrate(8);
+    return;
+  }
+  if (!hapticLabel) {
+    hapticLabel = el("label", "haptic");
+    hapticLabel.setAttribute("aria-hidden", "true");
+    const box = Object.assign(document.createElement("input"), { type: "checkbox", tabIndex: -1 });
+    box.setAttribute("switch", "");
+    hapticLabel.append(box);
+    document.body.append(hapticLabel);
+  }
+  const focused = document.activeElement;
+  hapticLabel.click();
+  if (document.activeElement !== focused) focused?.focus?.(); // the caret stays in the line
+}
+
+function setHaptics(value) {
+  touch.haptics = value === "on";
+  try {
+    localStorage.setItem("calc.haptics", value);
+  } catch {}
+  if (touch.haptics) buzz(); // so you feel what you turned on
+}
+
+const byTouch = (e) => e.pointerType !== "mouse";
+
 // --- pressing ------------------------------------------------------------------------
 //
 // Keys act when let go. Held, a key repeats (⌫, the arrows) or does its shift function;
@@ -1246,18 +1288,20 @@ function onPointerDown(e) {
   const spec = keySpecs.get(key);
   key.setPointerCapture?.(e.pointerId);
   key.classList.add("down");
-  const press = { key, spec, id: e.pointerId, held: false, timer: null, x: e.clientX, y: e.clientY };
+  const press = { key, spec, id: e.pointerId, held: false, timer: null, x: e.clientX, y: e.clientY, touch: byTouch(e) };
   touch.press = press;
   const hold = (then) => {
     press.timer = setTimeout(() => {
       press.held = true;
       key.classList.remove("down");
+      if (press.touch) buzz();
       then();
     }, HOLD_MS);
   };
   if (spec.repeat) {
     const repeat = () => {
       press.held = true;
+      if (press.touch) buzz();
       keyPressed(spec);
       press.timer = setTimeout(repeat, REPEAT_MS[1]);
     };
@@ -1280,6 +1324,7 @@ function onPointerMove(e) {
     clearTimeout(press.timer);
     press.key.classList.remove("down");
     touch.press = null;
+    if (press.touch) buzz();
     turnPage(dx < 0 ? 1 : -1);
   }
 }
@@ -1291,6 +1336,7 @@ function onPointerUp(e) {
   clearTimeout(press.timer);
   press.key.classList.remove("down");
   if (press.held) return;
+  if (press.touch) buzz();
   if (press.spec.softLabel !== undefined) return pressSoft(press.spec.softLabel);
   keyPressed(press.spec, clickMod(e));
 }
