@@ -2,7 +2,7 @@
   "about": [
     "The keypad's soft menus. 'top' is what the menu key shows; 'menus' holds every other menu by name; 'keys' says what the names in them insert.",
     "A menu is rows of up to five names, a row to a page, as on an HP 48G: F1-F5 do the page showing, and nxt turns to the next one (shift nxt, prev, to the one before), so the names used most go in the first row. null leaves a slot empty.",
-    "A name is, first that applies: another menu (opens it; the menu key goes back up), one of the views vars, catalog, help or setup, abc (a phone's own keyboard), one of the stack's operations (RPN: dup swap drop over rot unrot dup2 drop2 tolist clear), or a key.",
+    "A name is, first that applies: another menu (opens it; the menu key goes back up), one of the views vars, catalog, help or settings, abc (a phone's own keyboard), one of the stack's operations (RPN: dup swap drop over rot unrot dup2 drop2 tolist clear), or a key.",
     "A key needs no entry in 'keys' if it's a function: 'factor' alone shows factor and inserts factor(). An entry changes that: label (the text shown) or tex (LaTeX shown instead), insert (what's typed; | is where the cursor goes, around the selection if there's one; one starting with . applies to the last result on an empty line), math (the same for the math input, in LaTeX: #0 is the cursor, #? an empty box; null if it only works as text).",
     "The trig key opens 'trig', shift trig 'hyp', shift = 'test', shift alpha 'chars', and in RPN shift + 'stack'.",
     "In RPN, a key whose insert has places for arguments (| and empty ones, as in binomial(|, )) takes them from the stack, the deepest level first; one starting with . ^ ! or ° applies to one more level, below them.",
@@ -11,7 +11,7 @@
 
   "top": [
     ["calc", "alg", "num", "matrix", "stat"],
-    ["trig", "vars", "catalog", "setup", "help"]
+    ["trig", "vars", "catalog", "settings", "help"]
   ],
 
   "menus": {

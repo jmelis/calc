@@ -30,8 +30,14 @@ GitHub Pages caches for 10 minutes, so the deploy stamps `index.html`'s local `s
 the commit (`app.js?v=<sha>`); `backend.js` passes its own `?v=` on to `worker.js`, and the worker
 to `py/calc/*.py`; keypad.js fetches `menus.json` with it too. The bundles are stamped with `PYODIDE_VERSION` instead, so they stay cached
 across deploys. A new local script or stylesheet in `index.html` is stamped automatically if it's
-named `name.js` or `name.css`. Setup shows the stamp's commit, linked to it on GitHub
-(keypad.js's `about`; "local" without a stamp), next to a link to the source.
+named `name.js` or `name.css`. Settings shows the stamp's commit, linked to it on GitHub
+(keypad.js's `about`; "local" without a stamp), next to a link to the source, and whether it's
+the latest (`checkVersion`, when settings opens, once a minute at most): against the stamp in a
+fresh `index.html` (`?check=<time>`, which gets past the browser's cache and Pages' 10 minutes)
+and against `main`'s head from GitHub's API (unauthenticated, 60 an hour), which is ahead while a
+deploy runs or after one failed (`versionStatus`: latest, behind, deploying, unknown). Settings'
+*Reload* (`forceReload`) loads `?reload=<time>` for the same reason; `setupKeypad` takes the
+query back off the address.
 
 ## Architecture
 
@@ -47,9 +53,9 @@ menus.json: the keypad's soft menus (data only, fetched by keypad.js)
 | File | Role |
 | --- | --- |
 | `app.js` | The content: the tape (rendering, selection, copy; in RPN the stack, `renderStack`), the input (text `<input>` or MathLive `<math-field>`), its keyboard handling (which the keypad's keys go through too), the preview, commands, `insertKey` (the keypad's function keys), RPN's keys (`stackPattern`, `stackKey`, `stackOp`, `rpnKey`), and what the views list and do (`catalogEntries`, `renderCatalogEntry`, `insertCatalogEntry`, `memoryState`, `requestVariables`, `forgetVariable`, `insertName`; `panels` holds the views' openers, set by keypad.js) |
-| `menus.json` | The keypad's soft menus, meant to be edited by hand (its `about` says how): `top` (what the menu key shows), `menus` by name (rows of five, a row to a page: F1–F5, nxt for the next row; `null` an empty slot) and `keys` (what a name inserts: `label` or `tex`, `insert` with `\|` the cursor, `math`; a function needs no entry). A name is a menu, a view (`vars`, `catalog`, `help`, `setup`), a stack operation (keypad.js's `STACK_ITEMS`) or a key. The trig key opens `trig`, shift trig `hyp`, shift = `test`, in RPN shift + `stack`. `tests/test_menus.py` checks every name resolves. `tools/menus.html` edits it by drag and drop (under `make serve`; not deployed), and writes it in the same layout (`format`) |
+| `menus.json` | The keypad's soft menus, meant to be edited by hand (its `about` says how): `top` (what the menu key shows), `menus` by name (rows of five, a row to a page: F1–F5, nxt for the next row; `null` an empty slot) and `keys` (what a name inserts: `label` or `tex`, `insert` with `\|` the cursor, `math`; a function needs no entry). A name is a menu, a view (`vars`, `catalog`, `help`, `settings`), a stack operation (keypad.js's `STACK_ITEMS`) or a key. The trig key opens `trig`, shift trig `hyp`, shift = `test`, in RPN shift + `stack`. `tests/test_menus.py` checks every name resolves. `tools/menus.html` edits it by drag and drop (under `make serve`; not deployed), and writes it in the same layout (`format`) |
 | `latex.js` | LaTeX → calculator syntax, for the math input. Reads three dialects: what MathLive writes (`\frac37`, letters run together), what `preview.py` writes (when switching text → math), and what SymPy prints (results inserted from the tape) |
-| `keypad.js` | The calculator: a screen (status line, tape, input, a row of soft key labels) over 40 equal keys (`KEYPAD`, five by eight, the soft keys F1–F5 its first row) with shift and alpha, the soft menus read from `menus.json`, `abc` (system keyboard), and the views that take the screen over (`VIEWS`: setup, vars, the catalog with its help pages, help) as app.js's panels. In RPN some keys are others (a key's `rpn`, `keySpec`). Drives app.js's own functions |
+| `keypad.js` | The calculator: a screen (status line, tape, input, a row of soft key labels) over 40 equal keys (`KEYPAD`, five by eight, the soft keys F1–F5 its first row) with shift and alpha, the soft menus read from `menus.json`, `abc` (system keyboard), and the views that take the screen over (`VIEWS`: settings, vars, the catalog with its help pages, help) as app.js's panels. In RPN some keys are others (a key's `rpn`, `keySpec`). Drives app.js's own functions |
 | `app.css`, `touch.css` | The content (tape, results, preview, input line), and what holds it: the screen, the soft keys' labels, the keys and the views. One look: graphite keys and an LCD, the same by day and by night; `.screen` sets the content's colour tokens (`--text`, `--muted`, …) to the LCD's ink |
 | `graph.js` | `iplot` graphs on the tape: draws Python's samples with uPlot (fetched on the first graph), asks for new samples when zoomed or panned, keys for a selected graph, x = 0 and y = 0 drawn under the curves (`drawAxisLines`) |
 | `backend.js` | Plays the part a server would: keeps the tape and the stack (RPN), saves them and the pickled variables in IndexedDB, runs and restarts the worker, defers previews while computing, keeps the undo stack |
@@ -96,7 +102,7 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
 - **Plotting** (`plot`, a matplotlib PNG): matplotlib (~13 MB) is fetched once something plots, or as
   soon as `plot` appears in the input (a preview with `target: "input"`), so it's usually ready by ⏎. Its bytecode comes from
   `plot-bytecode.zip`, and `warm_up_plotting` draws a throwaway plot so the first real one costs
-  what any other does (~0.1 s, against ~2 s of compiling and first-time setup before).
+  what any other does (~0.1 s, against ~2 s of compiling and first-time settings before).
 - **`help(name)`** prints SymPy's docstring to the tape. The bundle is built without them (they'd
   add ~1.7 MB, +23%, to every first load), so `sympy-docs.zip` (~1.7 MB) is fetched on the first
   `help`, or as soon as one is typed (not `:help`), and `docs.help` puts back the docstrings of
@@ -133,7 +139,7 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
 - **Python lines**: a line starting with a statement keyword (`def`, `for`, `import`, …) runs as
   Python directly; any other line that isn't calculator syntax falls back to Python. One line, with
   `;` between statements. They're plain Python: `^` is XOR and nothing is implied (Help says so).
-- **RPN** (setup's Entry; `state.rpn`, saved as `calc.entry` in localStorage): the tape shows
+- **RPN** (settings' Entry; `state.rpn`, saved as `calc.entry` in localStorage): the tape shows
   the stack (`renderStack`: numbered levels, results only, and above them what the last entry
   printed, drew or failed with). The stack is entry ids, kept by the backend in the tape
   (`tape.stack`, saved with it), so a level is a `$n`: dup, swap, pick… move ids (`stackOp`) and
@@ -184,7 +190,7 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
   as a decimal; with a line typed it evaluates it to a decimal, as shift enter does (app.js's
   `submitApprox`, also Shift+⏎ on a keyboard: the `pending` entry carries `approx`, and on an empty
   line it flips the last result). Degrees are a selected result's soft key (`d`).
-  **Views** (`VIEWS`): setup (`settings`), `vars`, `catalog` and help take the screen over,
+  **Views** (`VIEWS`): settings, `vars`, `catalog` and help take the screen over,
   between the status line and the soft keys, as a TI-84's menus do, and are worked by keys alone,
   so they'd work on a device without a touch screen (`tests/keypad.mjs` checks): ▲ ▼ move (round
   from the end; shift: a page), ◀ ▶ change a setting or help's section, enter picks, esc (or the
@@ -197,7 +203,7 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
   nothing (`viewKey`); keys marked `anywhere` (menus, views, undo, F1–F5) work as ever. A
   computer's keyboard types into the line (app.js's keydown handling: the keys in the syntax
   reference below), and while a view shows works it as the keypad does (`onKeyboard`: arrows, ⏎, Esc, ⌫, Page Up/Down, letters,
-  ⌃Z). Taps are extra: a tap selects a row, a tap on the selected row picks it (setup acts on the
+  ⌃Z). Taps are extra: a tap selects a row, a tap on the selected row picks it (settings acts on the
   first). They are app.js's panels: `setupKeypad` puts `openView` into `panels`, so
   `:help`, `:vars`, `:catalog` and `?` (a keyboard's) open them, and help reads `#help`'s
   sections (`data-tab` naming their soft keys). app.js's `renderHints` is the status line and
@@ -212,7 +218,7 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
   it. Short screens (a phone on its side) put the keypad beside the screen, without legends. Key
   handling is pointer events on `#keypad` and the labels, acting on release; `touchstart` is
   `preventDefault`ed on keys (no double-tap zoom, no focus change). `iplot` graphs pan with one
-  finger and pinch with two (`touchToMove` in graph.js, touch pointers only). **Haptics** (setup;
+  finger and pinch with two (`touchToMove` in graph.js, touch pointers only). **Haptics** (settings;
   `touch.haptics`, saved as `calc.haptics`, on by default): `buzz` on each key pressed by touch
   (not a mouse), on release, a held key's repeats and its shift function, and a swipe's page turn.
   `navigator.vibrate` where there is one (Android); iOS has none, so a hidden
@@ -322,7 +328,7 @@ clean, call `backend.stopWorker()` and delete the `calc` database, then reload.
 | `A[0, 1] = 5`, `A[1, :] = M[7, 8]`, `v[0] = 9` | Change part of a defined value (shows the whole value; earlier `$n` keep theirs) |
 | `[k^2 for k in range(5)]` | Comprehensions are calculator syntax too (`^` is power) |
 | `:help`, `:catalog`, `:vars`, `:clear`, `:reset` | The help, catalog and vars views; empty the tape (in RPN, the stack); also forget all variables |
-| `3 ⏎ 4 +`, `x sin`, `a =` ⏎ | RPN (setup → Entry): push, then operators and functions take from the stack; store level 1 in `a` |
+| `3 ⏎ 4 +`, `x sin`, `a =` ⏎ | RPN (settings → Entry): push, then operators and functions take from the stack; store level 1 in `a` |
 | `def …`, `for …`, `import …`, anything else | Run as plain Python, one line (`;` between statements) |
 
 With a keyboard: <kbd>⏎</kbd> evaluate (on an empty line: repeat the last entry), <kbd>⇧⏎</kbd> evaluate to a decimal, <kbd>↑</kbd>/<kbd>↓</kbd>

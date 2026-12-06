@@ -116,7 +116,7 @@
 // The model is menus.json itself, with every row padded to five; render() draws it, and
 // every change goes through change(), which keeps an undo history.
 
-const VIEWS = ["vars", "catalog", "help", "setup", "abc"]; // keypad.js's VIEW_ITEMS
+const VIEWS = ["vars", "catalog", "help", "settings", "abc"]; // keypad.js's VIEW_ITEMS
 const STACK = ["dup", "swap", "drop", "over", "rot", "unrot", "dup2", "drop2", "tolist", "clear"]; // keypad.js's STACK_ITEMS (RPN)
 const BUILTINS = ["abs", "sum", "min", "max", "sorted", "len", "round", "list", "range", "set", "tuple", "zip", "map", "filter", "any", "all", "pow", "divmod", "reversed", "enumerate", "print"]; // Python's, in the namespace too
 const OPENED_BY = { top: "the menu key", trig: "the trig key", hyp: "shift trig", test: "shift =", chars: "shift alpha", stack: "shift + (RPN)" }; // keypad.js's KEYPAD

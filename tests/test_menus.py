@@ -12,7 +12,7 @@ from calc.session import Session
 
 ROOT = Path(__file__).resolve().parent.parent
 MENUS = json.loads((ROOT / "menus.json").read_text())
-VIEWS = {"vars", "catalog", "help", "setup", "abc"}  # keypad.js's VIEW_ITEMS
+VIEWS = {"vars", "catalog", "help", "settings", "abc"}  # keypad.js's VIEW_ITEMS
 STACK = {"dup", "swap", "drop", "over", "rot", "unrot", "dup2", "drop2", "tolist", "clear"}  # keypad.js's STACK_ITEMS
 OPENED_BY_KEYS = {"trig", "hyp", "test", "chars", "stack"}  # the trig key, shift trig, shift =, shift alpha, shift + (RPN)
 KEY_FIELDS = {"label", "tex", "insert", "math"}

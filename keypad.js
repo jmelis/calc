@@ -15,7 +15,7 @@
 // S⇔D flips a result between exact and decimal (and degrees, where it has them), as on a
 // Casio: the selected one, or the last.
 //
-// In RPN (setup's Entry) the tape is the stack, and a few keys are others (a key's rpn):
+// In RPN (settings' Entry) the tape is the stack, and a few keys are others (a key's rpn):
 // shift S⇔D is x⇄y, shift + the stack menu, shift − +/−.
 //
 // The keys drive the code the keyboard does. A character key first dispatches a keydown
@@ -45,7 +45,7 @@ const touch = {
   press: null, // the key being pressed: {key, spec, id, timer, held, x, y}
   view: null, // the view taking the screen over: {name, index, ...} (VIEWS)
   switching: false, // moving the focus on purpose: not the system keyboard going away
-  resetArmed: 0, // until when setup's Reset needs only a second enter
+  resetArmed: 0, // until when settings' Reset needs only a second enter
   haptics: localStorage.getItem("calc.haptics") !== "off", // a tick under the finger on each key (buzz)
   keyRepeat: false, // a keyboard's key held down, repeating (onKeyboard)
 };
@@ -87,7 +87,7 @@ const VIEW_ITEMS = {
   vars: () => openView("vars"),
   catalog: () => openView("catalog"),
   help: () => openView("help"),
-  setup: () => openView("settings"),
+  settings: () => openView("settings"),
   abc: () => setTyping(true), // the system keyboard, on a phone
 };
 
@@ -184,7 +184,7 @@ const NXT = action("nxt", () => turnPage(1), {
   second: second("prev", action("prev", () => turnPage(-1), { anywhere: true })),
 });
 
-// In RPN (setup's Entry) some keys are others: a key's rpn is what changes, its legends too
+// In RPN (settings' Entry) some keys are others: a key's rpn is what changes, its legends too
 // (keySpec). ans would be level 1, so shift S⇔D is x⇄y; shift + is the stack menu, (−) changes a sign
 const STACK_MENU = second("stack", action("stack", () => openMenu("stack"), { anywhere: true }));
 const keySpec = (spec) => (state.rpn && spec.rpn ? { ...spec, ...spec.rpn } : spec); // app.js
@@ -623,6 +623,7 @@ function renderSoft() {
   }
   softEl.replaceChildren(row, dots);
   softEl.classList.toggle("more", pages > 1);
+  if (touch.view) placeView();
   statusEl.querySelector(".ind").textContent = context.name.toUpperCase() + (pages > 1 ? ` ${touch.softPage + 1}/${pages}` : "");
 }
 
@@ -635,7 +636,7 @@ function pressSoft(i) {
   renderSoft();
 }
 
-// --- views: setup, vars, the catalog, help --------------------------------------------
+// --- views: settings, vars, the catalog, help --------------------------------------------
 //
 // As on a TI-84, these take the screen over (the tape and the line wait behind) and the
 // keys work them: ▲ ▼ move (shift: a page), enter picks, esc goes back (as does the key
@@ -653,8 +654,12 @@ const viewHint = (view) => (typeof VIEWS[view.name].hint === "function" ? VIEWS[
 
 const VIEWS = {
   settings: {
-    title: "setup",
+    title: "settings",
     hint: "◀ ▶ change · esc: back",
+    open() {
+      checkVersion();
+      return {};
+    },
     count: () => settingsRows().length,
     render(view, node) {
       const list = el("div", "scroll");
@@ -827,13 +832,17 @@ function openView(name, options = {}) {
   if (touch.typing) setTyping(false);
   if (touch.alpha) setAlpha(null);
   touch.view = { name, index: 0, ...VIEWS[name].open?.(options) };
-  // over everything between the status line and the soft keys
-  viewEl.style.top = `${statusEl.offsetHeight}px`;
-  viewEl.style.bottom = `${softEl.offsetHeight}px`;
   viewEl.hidden = false;
   renderView();
   renderStrip();
   return true;
+}
+
+// A view covers everything between the status line and the soft keys, or down to the
+// screen's bottom edge when it has no soft keys (settings), rather than over an empty row
+function placeView() {
+  viewEl.style.top = `${statusEl.offsetHeight}px`;
+  viewEl.style.bottom = touch.soft.some(Boolean) ? `${softEl.offsetHeight}px` : "0";
 }
 
 function closeView() {
@@ -957,7 +966,7 @@ function onViewTap(e) {
   renderStrip();
 }
 
-// setup: a choice (◀ ▶ or enter changes it) or a command (enter)
+// settings: a choice (◀ ▶ or enter changes it) or a command (enter)
 function settingsRows() {
   const armed = Date.now() < touch.resetArmed;
   return [
@@ -966,8 +975,9 @@ function settingsRows() {
     { label: "Haptics", options: ["on", "off"], value: touch.haptics ? "on" : "off", set: setHaptics },
     { label: "Variables", go: "shift x", run: () => openView("vars") },
     { label: "Catalog", go: "shift menu", run: openCatalog },
-    { label: "Help", go: "menu", run: () => openView("help") },
+    { label: "Help", go: "menu nxt", run: () => openView("help") },
     { label: "Clear the tape", go: "shift esc", run: () => COMMANDS.clear.run() && closeView() },
+    { label: "Reload", go: touch.version?.status === "behind" ? `to ${touch.version.deployed.slice(0, 7)}` : "", run: forceReload },
     { label: armed ? "Reset: once more to forget all variables too" : "Reset…", danger: armed, run: reset },
   ];
 }
@@ -996,16 +1006,67 @@ function reset() {
   closeView();
 }
 
-// The version and the source, under setup: the deploy's commit (its ?v= stamp, backend.js's
-// VERSION) linked to it on GitHub; running locally there's no stamp, and it says "local"
+// The version and the source, under settings: the deploy's commit (its ?v= stamp, backend.js's
+// VERSION) linked to it on GitHub, and whether it's the latest (checkVersion); running locally
+// there's no stamp, and it says "local"
+const REPO = "jmelis/calc";
+const commitLink = (sha) => Object.assign(el("a", "", sha.slice(0, 7)), { href: `https://github.com/${REPO}/commit/${sha}`, target: "_blank", rel: "noopener" });
+
 function about() {
   const line = el("div", "about");
-  const sha = new URLSearchParams(VERSION).get("v");
-  const version = sha ? el("a", "", sha.slice(0, 7)) : el("span", "", "local");
-  if (sha) Object.assign(version, { href: `https://github.com/jmelis/calc/commit/${sha}`, target: "_blank", rel: "noopener" });
-  const source = Object.assign(el("a", "", "source"), { href: "https://github.com/jmelis/calc", target: "_blank", rel: "noopener" });
-  line.append("Version ", version, " · ", source);
+  const sha = runningSha();
+  line.append("Version ", sha ? commitLink(sha) : el("span", "", "local"));
+  const v = touch.version;
+  if (sha && v) {
+    line.append(" · ");
+    if (v.status === "checking") line.append("checking…");
+    else if (v.status === "latest") line.append(el("b", "", "the latest"));
+    else if (v.status === "behind") line.append(commitLink(v.deployed), " is out: Reload");
+    else if (v.status === "deploying") line.append("the latest deployed; main is at ", commitLink(v.main), ", not deployed (yet)");
+    else line.append("couldn't check for a newer one");
+  }
+  const source = Object.assign(el("a", "", "source"), { href: `https://github.com/${REPO}`, target: "_blank", rel: "noopener" });
+  line.append(" · ", source);
   return line;
+}
+
+const runningSha = () => new URLSearchParams(VERSION).get("v");
+
+// Is this the latest? Against what the site serves now (index.html's stamp, past the browser's
+// cache and GitHub Pages', which keeps a page 10 minutes: a query of its own makes it fetch
+// afresh) and against main (GitHub's API), which is ahead while a deploy runs, or if one failed.
+// Once a minute at most, when settings opens.
+async function checkVersion() {
+  const sha = runningSha();
+  if (!sha || Date.now() - (touch.version?.at ?? 0) < 60000) return;
+  touch.version = { status: "checking", at: Date.now() };
+  let deployed = null;
+  let main = null;
+  try {
+    const page = await fetch(`${location.pathname}?check=${Date.now()}`, { cache: "no-store" });
+    deployed = (await page.text()).match(/backend\.js\?v=([0-9a-f]{7,40})/)?.[1] ?? null;
+  } catch {}
+  try {
+    const head = await fetch(`https://api.github.com/repos/${REPO}/commits/main`, { headers: { Accept: "application/vnd.github.sha" }, cache: "no-store" });
+    if (head.ok) main = (await head.text()).trim();
+  } catch {}
+  touch.version = { status: versionStatus(sha, deployed, main), deployed, main, at: Date.now() };
+  if (touch.view?.name === "settings") renderView();
+}
+
+// latest, behind (a newer one is deployed: Reload gets it), deploying (main has commits the
+// site doesn't serve yet), or unknown
+function versionStatus(sha, deployed, main) {
+  if (!deployed) return "unknown";
+  if (deployed !== sha) return "behind";
+  return main && main !== sha ? "deploying" : "latest";
+}
+
+// Reload, past every cache: a fresh address makes the browser and GitHub Pages both fetch the
+// page again, and the page names its scripts by commit, so they come fresh too. The tape and
+// variables are saved already; the address is put back when the page starts (setupKeypad).
+function forceReload() {
+  location.replace(`${location.pathname}?reload=${Date.now()}${location.hash}`);
 }
 
 // vars: the list comes again after :vars, a forget or its undo (app.js's onVariables)
@@ -1192,7 +1253,7 @@ function renderStatus() {
   let said = false;
   const text = (html) => {
     const span = el("span", "text");
-    span.innerHTML = html.replace(UNDO_HINT, "").replaceAll("⌃M", "setup → Input"); // app.js
+    span.innerHTML = html.replace(UNDO_HINT, "").replaceAll("⌃M", "settings → Input"); // app.js
     msg.append(span);
     said = true;
   };
@@ -1400,6 +1461,7 @@ function fitViewport() {
 // --- setup -----------------------------------------------------------------------------
 
 function setupKeypad() {
+  if (new URLSearchParams(location.search).has("reload")) history.replaceState(null, "", location.pathname + location.hash); // forceReload's
   input.inputMode = "none";
   input.enterKeyHint = "go";
 

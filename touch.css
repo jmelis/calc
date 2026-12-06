@@ -312,7 +312,7 @@ html.typing #keypad .grid { display: none; }
 .screen .view a { color: inherit; }
 
 /* setup: choices (the chosen one boxed) and commands */
-.screen .view.settings .row { align-items: center; min-height: 29px; }
+.screen .view.settings .row { align-items: center; min-height: 23px; }
 .screen .view.settings .label { white-space: normal; }
 .screen .view.settings .row.danger .label { font-weight: 600; }
 .screen .view.settings .options { display: flex; gap: 2px; font-size: 13px; }

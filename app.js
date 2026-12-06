@@ -6,7 +6,7 @@
 // is selected, ↑/↓/⏎/f/c/Esc act on it and any other key drops the selection and types
 // normally. Select mode (Shift+↑/↓, the keypad's select) makes it a range to copy.
 //
-// The input line is either a text <input> or, after Ctrl+M (or setup's Input), a MathLive
+// The input line is either a text <input> or, after Ctrl+M (or settings' Input), a MathLive
 // math field (loaded on first use). The math field's LaTeX is turned back into calculator
 // syntax by latex.js, so both modes send Python the same thing.
 
@@ -30,7 +30,7 @@ const state = {
   flash: null,
   mode: "text", // or "math"
   approxNext: false, // the next entry shows its result as a decimal (submit)
-  rpn: savedEntryMode() === "rpn", // RPN (setup's Entry): the tape shows the stack, and keys act on it
+  rpn: savedEntryMode() === "rpn", // RPN (settings' Entry): the tape shows the stack, and keys act on it
   stack: [], // the stack's entry ids, level 1 last (backend.js keeps it)
   lineNext: false, // the next entry is the line, which an error puts back (RPN)
   dismissed: null, // the entry whose error no longer shows over the stack (RPN)
@@ -701,7 +701,7 @@ function savedEntryMode() {
   }
 }
 
-// setup's Entry: algebraic, or RPN (keypad.js's keys change their legends with it)
+// settings' Entry: algebraic, or RPN (keypad.js's keys change their legends with it)
 function setEntryMode(rpn) {
   if (rpn === state.rpn) return;
   state.rpn = rpn;
@@ -767,7 +767,7 @@ const STACK_NEEDS = { dup: 1, swap: 2, drop: 1, over: 2, rot: 3, unrot: 3, dup2:
 // dup swap drop over rot unrot dup2 drop2 clear; pick roll drop on chosen levels (backend.js).
 // An error showing over the stack goes with it
 function stackOp(op, levels = []) {
-  if (!state.rpn) return flash("The stack is for RPN: setup → Entry");
+  if (!state.rpn) return flash("The stack is for RPN: settings → Entry");
   if (state.stack.length < (STACK_NEEDS[op] ?? 0)) return flash(state.stack.length ? "Too few arguments" : "The stack is empty");
   if (shownEntry()?.error) state.dismissed = shownEntry().id;
   send({ type: "stack", op, levels });
@@ -776,7 +776,7 @@ function stackOp(op, levels = []) {
 // →list: level 1 says how many levels above it go into a list (n →LIST on an HP)
 // (or the number on the line does)
 function stackToList() {
-  if (!state.rpn) return flash("The stack is for RPN: setup → Entry");
+  if (!state.rpn) return flash("The stack is for RPN: settings → Entry");
   const typed = lineAtom({ names: false });
   if (!editorEmpty() && typed === null) return flash("→list: how many levels go in the list?");
   const n = Number(typed ?? entryById(state.stack.at(-1))?.result?.text);

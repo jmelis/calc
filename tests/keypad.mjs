@@ -250,22 +250,26 @@ check((await page.evaluate(() => touch.view?.section)) === 1, "help: ▶ the nex
 await key("F1");
 check((await page.evaluate(() => touch.view?.section)) === 0, "help: F1 its first section", null);
 
-// setup (menu, nxt, F4), from help; esc goes back
+// settings (menu, nxt, F4), from help; esc goes back
 await keys("menu", "nxt", "F4");
 s = await now();
-check(s.view === "settings" && s.row === "Input", "setup opens", s);
-// haptics: a tick for each key, as many as taps; setup turns them off
+check(s.view === "settings" && s.row === "Input", "settings opens", s);
+s = await page.evaluate(() => [settingsRows().map((r) => r.label).includes("Reload"), viewEl.querySelector(".about").textContent]);
+check(s[0] && /^Version local · source$/.test(s[1]), "settings: Reload, and the version (local: nothing to check)", s);
+s = await page.evaluate(() => [versionStatus("a", "a", "a"), versionStatus("a", "b", "b"), versionStatus("a", "a", "b"), versionStatus("a", null, "a")]);
+check(s.join() === "latest,behind,deploying,unknown", "settings: the latest, behind, deploying, unknown", s);
+// haptics: a tick for each key, as many as taps; settings turns them off
 let before = await buzzes();
 await keys("▼", "▼");
 check((await buzzes()) === before + 2 && (await now()).row === "Haptics", "haptics: a tick a key", await buzzes());
 await key("▶");
 s = await page.evaluate(() => [touch.haptics, localStorage.getItem("calc.haptics")]);
-check(s[0] === false && s[1] === "off", "setup: Haptics off, and kept", s);
+check(s[0] === false && s[1] === "off", "settings: Haptics off, and kept", s);
 before = await buzzes();
 await keys("▼", "▲");
 check((await buzzes()) === before, "haptics off: no ticks", await buzzes());
 await key("◀");
-check((await page.evaluate(() => touch.haptics)) === true, "setup: Haptics on again", null);
+check((await page.evaluate(() => touch.haptics)) === true, "settings: Haptics on again", null);
 // iOS: no Vibration API, so a hidden switch is toggled; the caret stays in the line
 s = await page.evaluate(() => {
   const vibrate = navigator.vibrate;
@@ -281,7 +285,7 @@ s = await page.evaluate(() => {
 check(s[0] === true && s[1], "haptics without vibrate: the switch toggles, the focus stays", s);
 await keys("menu", "nxt", "F4");
 await key("esc");
-check((await now()).view === null, "setup: esc goes back", await now());
+check((await now()).view === null, "settings: esc goes back", await now());
 
 // shift esc clears the tape, shift ⌫ brings it back
 const entries = await page.evaluate(() => state.entries.length);
@@ -336,14 +340,14 @@ check((await selection()).items === 3 && (await selection()).ranging, "keyboard:
 await page.keyboard.press("c");
 check((await copied()).split("\n\n").length === 2 && !(await selection()).selected, "keyboard: c copies two entries", await copied());
 
-// RPN (setup → Entry): the tape is the stack, and the keys act on it
+// RPN (settings → Entry): the tape is the stack, and the keys act on it
 const levels = async () => {
   await page.waitForFunction(() => !busy(), null, { timeout: 20000 });
   return page.evaluate(() => state.stack.map((id) => entryById(id)?.result?.text ?? null).join(" | "));
 };
 await keys("menu", "nxt", "F4", "▼", "▶", "esc");
 s = await page.evaluate(() => ({ rpn: state.rpn, swap: document.querySelectorAll("#keypad .grid > .key")[38].querySelector(".l2").textContent }));
-check(s.rpn && s.swap === "x⇄y", "setup: Entry → RPN, and shift S⇔D is x⇄y", s);
+check(s.rpn && s.swap === "x⇄y", "settings: Entry → RPN, and shift S⇔D is x⇄y", s);
 await keys("shift", "esc"); // clears the stack (the tape keeps its entries)
 check((await levels()) === "", "RPN: shift esc clears the stack", await levels());
 await keys("8", "enter", "2", "÷");
@@ -385,7 +389,7 @@ s = await page.evaluate(() => entryById(state.stack.at(-1)).view);
 check(s === "float", "RPN S⇔D on a step still computing", s);
 await keys("⌫", "⌫", "⌫");
 await keys("menu", "nxt", "F4", "▼", "◀", "esc");
-check(!(await page.evaluate(() => state.rpn)), "setup: back to algebraic", null);
+check(!(await page.evaluate(() => state.rpn)), "settings: back to algebraic", null);
 
 console.log(failures.join("\n"));
 await browser.close();
