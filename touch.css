@@ -14,8 +14,6 @@
   --ink: #23281f;
   --ink-soft: #4c5446;
   --rule: rgba(35, 40, 31, 0.16);
-  --soft-bg: #23281f;
-  --soft-text: #c9cdc0;
   --key: #3b3e44;
   --key-text: #ecedef;
   --hi: rgba(255, 255, 255, 0.06);
@@ -23,7 +21,11 @@
   --press: rgba(255, 255, 255, 0.1);
   --menu: #34373c;
   --nav: #4a4e55;
-  --fkey: #5a5e65;
+  --bar: #000; /* the soft keys' strip, and its buttons */
+  --bar-key: #3a3a3c;
+  --bar-down: #636366;
+  --bar-text: #f5f5f7;
+  --bar-danger: #ff6961;
   --digit: #e4e4e2;
   --digit-text: #1c1d1f;
   --op: #45484f;
@@ -116,60 +118,6 @@ main {
 }
 .screen .status .ind { flex: none; }
 
-/* bottom: the soft keys' labels, one row over F1–F5 (the keypad's first row), in its
-   columns, as on the HP 48G; dots under them when nxt has more pages */
-.screen .softline {
-  position: relative;
-  margin: 0 -6px; /* to the screen's edges, which line up with the keypad's */
-  padding: 2px 0 11px;
-  touch-action: pan-y;
-}
-.screen .softline .row {
-  --sk-bg: var(--soft-bg);
-  --sk-text: var(--soft-text);
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--gap);
-}
-.screen .softline .sk {
-  height: 26px;
-  min-width: 0;
-  padding: 0 2px;
-  border: 0;
-  border-radius: 3px;
-  background: var(--sk-bg);
-  color: var(--sk-text);
-  font-family: var(--sans);
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  touch-action: none;
-}
-.screen .softline .sk .katex { font-size: 1.05em; }
-.screen .softline .sk.empty { background: transparent; }
-.screen .softline .sk.danger { text-decoration: underline; text-underline-offset: 3px; }
-.screen .softline .sk.down { opacity: 0.7; }
-/* the group or section showing (the catalog's, help's): outlined */
-.screen .softline .sk.on { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
-/* a menu inside the menu: a bar over the label, as on the R47 */
-.screen .softline .sk.submenu { box-shadow: inset 0 2px 0 var(--sk-text); }
-/* more than a page: a dot for each, the one showing filled */
-.screen .softline .pages {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 11px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  color: var(--ink-soft);
-}
-.screen .softline .pages .dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0.35; }
-.screen .softline .pages .dot.on { opacity: 1; }
-
 /* --- the keypad: 40 equal keys, five by eight ------------------------------------------ */
 
 #composer { padding: 6px var(--edge) calc(8px + env(safe-area-inset-bottom)); }
@@ -211,7 +159,53 @@ html.typing #composer { padding-bottom: 6px; }
 #keypad .key .la { position: absolute; top: 3px; font-size: 11px; line-height: 1; font-weight: 600; }
 #keypad .key .l2 { left: 6px; color: var(--l2); }
 #keypad .key .la { right: 6px; color: var(--la); }
-#keypad .key.fkey { background: var(--fkey); }
+/* F1–F5, the soft keys: a strip like Apple's Touch Bar, black glass under the row, its buttons
+   saying what they do now (keypad.js's softKeyLabel); an empty one is bare strip. The buttons
+   reach into the gaps between the columns, so they sit close together, as on the Touch Bar */
+#keypad .touchbar {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  position: relative;
+  border-radius: 10px;
+  background: var(--bar);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 0 var(--lo);
+}
+#keypad .key.fkey {
+  grid-row: 1;
+  z-index: 1;
+  margin: 6px calc(3px - var(--gap) / 2);
+  padding: 0 4px;
+  align-items: center;
+  border-radius: 6px;
+  background: var(--bar-key);
+  color: var(--bar-text);
+  box-shadow: none;
+  font-size: 17px;
+}
+#keypad .key.fkey[data-f="1"] { margin-left: 6px; }
+#keypad .key.fkey[data-f="5"] { margin-right: 6px; }
+#keypad .key.fkey.word { font-size: 14px; }
+#keypad .key.fkey .main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#keypad .key.fkey.empty { background: transparent; }
+#keypad .key.fkey.down { background: var(--bar-down); box-shadow: none; }
+#keypad .key.fkey.empty.down { background: transparent; }
+/* the group or section showing (the catalog's, help's): lit */
+#keypad .key.fkey.on { background: var(--bar-text); color: var(--bar); }
+#keypad .key.fkey.danger { color: var(--bar-danger); }
+/* a menu inside the menu: a chevron after it */
+#keypad .key.fkey.submenu .main::after { content: " ›"; opacity: 0.55; }
+/* more than a page (nxt): a dot for each, the one showing lit */
+#keypad .touchbar .pages {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.5px;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+#keypad .touchbar .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--bar-text); opacity: 0.3; }
+#keypad .touchbar .dot.on { opacity: 0.9; }
 #keypad .key.nav { background: var(--nav); font-size: 15px; }
 #keypad .key.menu,
 #keypad .key.esc { background: var(--menu); }
@@ -250,7 +244,8 @@ html.typing #keypad .grid { display: none; }
   #keypad .key .l2, #keypad .key .la { font-size: 9.5px; }
   #keypad .key .l2 { left: 4px; }
   #keypad .key .la { right: 4px; }
-  .screen .softline .sk { font-size: 11.5px; }
+  #keypad .key.fkey { font-size: 15px; }
+  #keypad .key.fkey.word { font-size: 12px; }
 }
 
 /* a phone on its side: the screen beside the keypad, both the full height */
@@ -277,6 +272,7 @@ html.typing #keypad .grid { display: none; }
   position: absolute;
   left: 0;
   right: 0;
+  bottom: 0;
   z-index: 2;
   display: flex;
   flex-direction: column;

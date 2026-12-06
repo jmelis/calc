@@ -55,7 +55,7 @@ menus.json: the keypad's soft menus (data only, fetched by keypad.js)
 | `app.js` | The content: the tape (rendering, selection, copy; in RPN the stack, `renderStack`), the input (text `<input>` or MathLive `<math-field>`), its keyboard handling (which the keypad's keys go through too), the preview, commands, `insertKey` (the keypad's function keys), RPN's keys (`stackPattern`, `stackKey`, `stackOp`, `rpnKey`), and what the views list and do (`catalogEntries`, `renderCatalogEntry`, `insertCatalogEntry`, `memoryState`, `requestVariables`, `forgetVariable`, `insertName`; `panels` holds the views' openers, set by keypad.js) |
 | `menus.json` | The keypad's soft menus, meant to be edited by hand (its `about` says how): `top` (what the menu key shows), `menus` by name (rows of five, a row to a page: F1–F5, nxt for the next row; `null` an empty slot) and `keys` (what a name inserts: `label` or `tex`, `insert` with `\|` the cursor, `math`; a function needs no entry). A name is a menu, a view (`vars`, `catalog`, `help`, `settings`), a stack operation (keypad.js's `STACK_ITEMS`) or a key. The trig key opens `trig`, shift trig `hyp`, shift = `test`, in RPN shift + `stack`. `tests/test_menus.py` checks every name resolves. `tools/menus.html` edits it by drag and drop (under `make serve`; not deployed), and writes it in the same layout (`format`) |
 | `latex.js` | LaTeX → calculator syntax, for the math input. Reads three dialects: what MathLive writes (`\frac37`, letters run together), what `preview.py` writes (when switching text → math), and what SymPy prints (results inserted from the tape) |
-| `keypad.js` | The calculator: a screen (status line, tape, input, a row of soft key labels) over 40 equal keys (`KEYPAD`, five by eight, the soft keys F1–F5 its first row) with shift and alpha, the soft menus read from `menus.json`, `abc` (system keyboard), and the views that take the screen over (`VIEWS`: settings, vars, the catalog with its help pages, help) as app.js's panels. In RPN some keys are others (a key's `rpn`, `keySpec`). Drives app.js's own functions |
+| `keypad.js` | The calculator: a screen (status line, tape, input) over 40 equal keys (`KEYPAD`, five by eight, the soft keys F1–F5 its first row, drawn as a touch bar) with shift and alpha, the soft menus read from `menus.json`, `abc` (system keyboard), and the views that take the screen over (`VIEWS`: settings, vars, the catalog with its help pages, help) as app.js's panels. In RPN some keys are others (a key's `rpn`, `keySpec`). Drives app.js's own functions |
 | `app.css`, `touch.css` | The content (tape, results, preview, input line), and what holds it: the screen, the soft keys' labels, the keys and the views. One look: graphite keys and an LCD, the same by day and by night; `.screen` sets the content's colour tokens (`--text`, `--muted`, …) to the LCD's ink |
 | `graph.js` | `iplot` graphs on the tape: draws Python's samples with uPlot (fetched on the first graph), asks for new samples when zoomed or panned, keys for a selected graph, x = 0 and y = 0 drawn under the curves (`drawAxisLines`) |
 | `backend.js` | Plays the part a server would: keeps the tape and the stack (RPN), saves them and the pickled variables in IndexedDB, runs and restarts the worker, defers previews while computing, keeps the undo stack |
@@ -160,9 +160,10 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
 - **The keypad** (`keypad.js`, `touch.css`): the only layout, on every device (on a big screen,
   a 480px column). The page is a calculator meant to be buildable as it is: a
   screen, holding a status line (shift/alpha, messages with *stop* and *undo* links,
-  what the soft keys show, with the page: `TRIG 1/2`), the tape, the input and one row of soft key
-  labels on its bottom edge (in the keys' columns, F1–F5 under them; a label can be tapped too;
-  shift F is F), then 40 equal keys, five by eight:
+  what the soft keys show, with the page: `TRIG 1/2`), the tape and the input, then 40 equal keys, five by eight, the first row the soft keys F1–F5
+  (shift F is F). They show what they do on the keys themselves, as a strip like a MacBook's Touch
+  Bar (`.touchbar` behind them, `softKeyLabel`; the page dots on its bottom edge), so it's clear
+  they change: on a physical build that row would be blank keys under labels on the screen:
   `F1–F5`, `shift alpha ▲ menu nxt`, `esc ◀ ▼ ▶ ⌫`, `^ ( ) , ÷`, `trig 7 8 9 ×`, `π 4 5 6 −`,
   `= 1 2 3 +`, `x 0 . S⇔D enter`. Each key prints its shift function (top left, `second`: √ [ ] :
   ln eˣ i (−) ≤≠ ∞ E ans ≈, chars on alpha, clear (the tape) on esc, undo on ⌫, hyp on trig, catalog on menu,
@@ -191,7 +192,7 @@ arrival order, so requests sent before `init` finishes simply wait. Python retur
   `submitApprox`, also Shift+⏎ on a keyboard: the `pending` entry carries `approx`, and on an empty
   line it flips the last result). Degrees are a selected result's soft key (`d`).
   **Views** (`VIEWS`): settings, `vars`, `catalog` and help take the screen over,
-  between the status line and the soft keys, as a TI-84's menus do, and are worked by keys alone,
+  below the status line, as a TI-84's menus do, and are worked by keys alone,
   so they'd work on a device without a touch screen (`tests/keypad.mjs` checks): ▲ ▼ move (round
   from the end; shift: a page), ◀ ▶ change a setting or help's section, enter picks, esc (or the
   view's key again) goes back, and the soft keys do the rest (insert, forget, undo, help's

@@ -1,12 +1,12 @@
 // The calculator: the page is a keypad and its screen, on phones and tablets and on a
 // computer alike (where a mouse clicks the keys and a keyboard types). touch.css styles it.
 //
-// The page is a screen over 40 equal keys, five by eight, laid out so they could be
-// built as they are. The screen holds a status line (shift, alpha, messages, what the soft
-// keys show), the tape, the input and, on its bottom edge, a row of five soft key labels
-// over F1–F5 (the keypad's blank top row), as on the HP 48G: a menu longer than five shows
-// a page at a time, and nxt turns to the next page (shift nxt, prev, back). The labels are
-// a soft menu (menus.json: the menu key lists the menus, trig has a key of its own), what
+// The page is a screen over 40 equal keys, five by eight. The screen holds a status line
+// (shift, alpha, messages, what the soft keys show), the tape and the input. The keys' top
+// row, F1–F5, are the soft keys: they say what they do themselves, on a black strip like
+// Apple's Touch Bar, since on a screen they can (a physical build would put the labels on
+// its display, over blank keys). A menu longer than five shows a page at a time, as on the
+// HP 48G, and nxt turns to the next page (shift nxt, prev, back). They show a soft menu (menus.json: the menu key lists the menus, trig has a key of its own), what
 // can be done with the selected result, or completions of the name being typed. They're
 // never letters, so completions show while typing in alpha, and neither are the arrows.
 // Letters run a on menu, b on nxt, c–v five to a row, w y z on 0 . S⇔D (x has its own key);
@@ -54,7 +54,8 @@ let keypadEl = null;
 let screenEl = null;
 let statusEl = null;
 let viewEl = null;
-let softEl = null;
+let softEl = null; // the strip behind F1–F5 (renderKeys)
+let softButtons = []; // F1–F5
 
 // --- the menus: menus.json -----------------------------------------------------------
 //
@@ -268,7 +269,18 @@ function keyButton(spec, extraClass = "") {
 
 function renderKeys() {
   const grid = el("div", "grid");
-  for (const spec of KEYPAD) grid.append(keyButton(keySpec(spec)));
+  softEl = el("div", "touchbar"); // behind F1–F5, which are placed on it (touch.css)
+  grid.append(softEl);
+  softButtons = [];
+  for (const spec of KEYPAD) {
+    const button = keyButton(keySpec(spec));
+    if (spec.soft !== undefined) {
+      button.style.gridColumn = String(spec.soft + 1);
+      button.dataset.f = spec.soft + 1;
+      softButtons.push(button);
+    }
+    grid.append(button);
+  }
   const bar = el("div", "bar");
   for (const spec of BAR) bar.append(keyButton(spec));
   keypadEl.replaceChildren(grid, bar);
@@ -488,7 +500,7 @@ function enter() {
 // What they show, first that applies: the view's own, what can be done with the selected
 // entry, completions of the name being typed, or the menu last opened. A page is five,
 // F1–F5; more pages show as dots, and nxt (shift: prev) turns them, as do shift ▲ ▼ and a
-// swipe on the labels.
+// swipe across them.
 
 // The menu key: the menu of menus, on its first page; pressed again (nothing typed or picked
 // since: menuShown), its next page, as a menu's own key does; from a menu opened in another
@@ -594,14 +606,14 @@ function insertSuggestion(s) {
   edited();
 }
 
-function softLabel(spec, i) {
-  if (!spec) return el("span", "sk empty");
-  const b = el("button", ["key", "sk", spec.danger && "danger", spec.on && "on", spec.submenu && "submenu"].filter(Boolean).join(" "));
-  b.type = "button";
-  b.tabIndex = -1;
-  label(b, spec);
-  keySpecs.set(b, { softLabel: i });
-  return b;
+// F1–F5 showing what they do (an empty one is the bare strip, and does nothing)
+function softKeyLabel(button, spec) {
+  const down = button.classList.contains("down");
+  button.className = ["key", "fkey", !spec && "empty", spec?.word !== undefined && "word", spec?.danger && "danger", spec?.on && "on", spec?.submenu && "submenu", down && "down"].filter(Boolean).join(" ");
+  const main = button.querySelector(".main");
+  main.replaceChildren();
+  if (spec) label(main, spec);
+  button.setAttribute("aria-label", spec ? main.textContent : "empty");
 }
 
 function renderSoft() {
@@ -614,20 +626,17 @@ function renderSoft() {
   const pages = Math.max(1, Math.ceil(context.keys.length / PAGE));
   touch.softPage %= pages;
   touch.soft = context.keys.slice(touch.softPage * PAGE, (touch.softPage + 1) * PAGE);
-  const row = el("div", "row");
-  for (let i = 0; i < SOFT_KEYS; i++) row.append(softLabel(touch.soft[i], i));
+  softButtons.forEach((button, i) => softKeyLabel(button, touch.soft[i]));
   const dots = el("div", "pages");
   if (pages > 1) {
     dots.setAttribute("aria-label", `Page ${touch.softPage + 1} of ${pages}`);
     for (let p = 0; p < pages; p++) dots.append(el("span", p === touch.softPage ? "dot on" : "dot"));
   }
-  softEl.replaceChildren(row, dots);
-  softEl.classList.toggle("more", pages > 1);
-  if (touch.view) placeView();
+  softEl.replaceChildren(dots);
   statusEl.querySelector(".ind").textContent = context.name.toUpperCase() + (pages > 1 ? ` ${touch.softPage + 1}/${pages}` : "");
 }
 
-// F1–F5, or a tap on a label (shift lets go: the soft keys have one function each)
+// F1–F5 (shift lets go: the soft keys have one function each)
 function pressSoft(i) {
   const spec = touch.soft[i];
   if (touch.shift) setShift(false);
@@ -833,16 +842,10 @@ function openView(name, options = {}) {
   if (touch.alpha) setAlpha(null);
   touch.view = { name, index: 0, ...VIEWS[name].open?.(options) };
   viewEl.hidden = false;
+  viewEl.style.top = `${statusEl.offsetHeight}px`; // over all of the screen below the status line
   renderView();
   renderStrip();
   return true;
-}
-
-// A view covers everything between the status line and the soft keys, or down to the
-// screen's bottom edge when it has no soft keys (settings), rather than over an empty row
-function placeView() {
-  viewEl.style.top = `${statusEl.offsetHeight}px`;
-  viewEl.style.bottom = touch.soft.some(Boolean) ? `${softEl.offsetHeight}px` : "0";
 }
 
 function closeView() {
@@ -1338,7 +1341,7 @@ const byTouch = (e) => e.pointerType !== "mouse";
 //
 // Keys act when let go. Held, a key repeats (⌫, the arrows) or does its shift function;
 // one with neither says what it does on the status line (the soft keys just act).
-// One key at a time. A sideways drag on the soft keys' labels turns the page. With a
+// One key at a time. A sideways drag on the soft keys (F1–F5) turns the page. With a
 // mouse, shift-click is shift and option-click alpha (`clickMod`).
 
 function onPointerDown(e) {
@@ -1367,7 +1370,7 @@ function onPointerDown(e) {
       press.timer = setTimeout(repeat, REPEAT_MS[1]);
     };
     press.timer = setTimeout(repeat, REPEAT_MS[0]);
-  } else if (!spec.modifier && spec.soft === undefined && spec.softLabel === undefined && (spec.second || spec.tip)) {
+  } else if (!spec.modifier && spec.soft === undefined && (spec.second || spec.tip)) {
     hold(() => {
       if (!spec.second) return flash(spec.tip);
       if (touch.shift) setShift(false);
@@ -1379,7 +1382,7 @@ function onPointerDown(e) {
 
 function onPointerMove(e) {
   const press = touch.press;
-  if (!press || e.pointerId !== press.id || press.held || press.spec.softLabel === undefined) return;
+  if (!press || e.pointerId !== press.id || press.held || press.spec.soft === undefined) return;
   const dx = e.clientX - press.x;
   if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(e.clientY - press.y)) {
     clearTimeout(press.timer);
@@ -1398,7 +1401,6 @@ function onPointerUp(e) {
   press.key.classList.remove("down");
   if (press.held) return;
   if (press.touch) buzz();
-  if (press.spec.softLabel !== undefined) return pressSoft(press.spec.softLabel);
   keyPressed(press.spec, clickMod(e));
 }
 
@@ -1465,14 +1467,13 @@ function setupKeypad() {
   input.inputMode = "none";
   input.enterKeyHint = "go";
 
-  // the screen: status line, tape, preview, input, soft keys, and the view over them
+  // the screen: status line, tape, preview, input, and the view over them (the soft keys are F1–F5 themselves)
   screenEl = el("div", "screen");
   statusEl = el("div", "status");
   statusEl.append(el("span", "msg"), el("span", "ind"));
-  softEl = el("div", "softline");
   viewEl = el("div", "view");
   viewEl.hidden = true;
-  screenEl.append(statusEl, tapeEl, previewEl, loadingEl, promptEl, viewEl, softEl);
+  screenEl.append(statusEl, tapeEl, previewEl, loadingEl, promptEl, viewEl);
   document.querySelector("main").prepend(screenEl);
 
   // the catalog, :vars and :help (app.js's popups) are views here
@@ -1488,7 +1489,7 @@ function setupKeypad() {
   renderStrip();
   loadMenus();
 
-  for (const root of [keypadEl, softEl]) {
+  for (const root of [keypadEl]) {
     root.addEventListener("pointerdown", onPointerDown);
     root.addEventListener("pointermove", onPointerMove);
     root.addEventListener("pointerup", onPointerUp);
