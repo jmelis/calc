@@ -4,6 +4,7 @@
 #   label: { type: "what it types", about: "what it is" }    an item; | in `type` is where
 #                                                            the caret goes (around a selection)
 #   label: "what it types"                                   an item without a description
+#   label: { type: "", about: "…" }                          a note: picking it types nothing
 #   label:                                                   a submenu: its items, indented
 #     ...
 #
@@ -160,3 +161,13 @@ more:
     f(x) = …: { type: "f(x) = |", about: "Define a function" }
     x y: { type: "x y", about: "A space multiplies: xy is one name" }
     "1E3": { type: "E", about: "Times a power of ten: 6.02E23" }
+    keybindings:
+      ⏎: { type: "", about: "Evaluate, or insert what ▲ ▼ selected; on an empty line, repeat" }
+      ▲ ▼: { type: "", about: "Select on the tape, or move in a menu" }
+      ◀ ▶: { type: "", about: "Move the caret; in a menu, go back or pick" }
+      esc: { type: "", about: "Back out of a menu, let go of the selection, or clear the line" }
+      1–9: { type: "", about: "Pick in a menu" }
+      Ctrl+C: { type: "", about: "esc, and stop a computation (copies with text selected)" }
+      Ctrl+P: { type: "", about: "The menu key" }
+      Ctrl+L: { type: "", about: "Clear the tape (:clear), keeping the line" }
+      "+ − × ÷ ^": { type: "", about: "First on a line: continue from ans" }

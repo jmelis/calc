@@ -357,6 +357,7 @@ function menuPick(i) {
     renderMenu();
     return;
   }
+  if (!what) return renderMenu(); // a note (keys): nothing to type, so the menu stays
   closeMenu();
   insert(what);
 }

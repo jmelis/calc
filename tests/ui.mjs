@@ -148,6 +148,11 @@ await page.keyboard.press("Control+l");
 await page.waitForFunction(() => !state.entries.length);
 check((await line()) === "7", "Ctrl+L clears the tape and keeps the line", await line());
 await page.keyboard.press("Escape");
+await keys("menu", "9", "3", "6", "1");
+check((await menuTitle()) === "menu › more › help › keybindings", "a note keeps the menu open", await menuTitle());
+check((await line()) === "", "a note types nothing", await line());
+await keys("esc", "esc", "esc", "esc");
+check((await menuTitle()) === null, "esc all the way out", await menuTitle());
 
 // vars lists what's defined; a reload keeps the tape and the variables
 await page.keyboard.type("a = 7");
