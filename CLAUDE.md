@@ -77,7 +77,7 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
 - **The keypad**: 40 equal keys, five by eight, as on a scientific calculator: `shift alpha ▲
   menu esc`, `vars ◀ ▼ ▶ ⌫`, `sin cos tan ln √`, `^ ( ) , ÷`, `x 7 8 9 ×`, `π 4 5 6 −`,
   `= 1 2 3 +`, `E 0 . ans ⏎`. Each prints its shift function at the top left (asin acos atan eˣ
-  x², ! [ ] :, y, e, ∞, ⇤ ⇥) and its alpha letter at the top right (`LETTERS`: a–z from sin on,
+  x², ! [ ] :, y, e, ∞, ⇤ ⇥, ↵ a new line) and its alpha letter at the top right (`LETTERS`: a–z from sin on,
   then a space, `_` and `"`). Shift and alpha apply to the next key; alpha twice locks letters
   (esc unlocks), shift before a letter makes it a capital. A function key types with the caret
   inside the brackets, around a selection. Keys act as they're pressed (⌫ and the arrows repeat
@@ -118,7 +118,11 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   `Basic` into a `Symbol`. `A[0, 1] = 5` changes a deep copy, so earlier `$n` keep their values.
 - **Python lines**: a line starting with a statement keyword (`def`, `for`, `import`, …) runs as
   Python; any other line that isn't calculator syntax falls back to Python. Plain Python: `^` is
-  XOR there.
+  XOR there. A block (`BLOCK`: starting with `def`, `for`, `if`, `while`, `class`, `with`, `try`)
+  takes several lines, as in IPython: ⏎ adds a line (indented 4 more after a `:`), ⏎ on an empty
+  line runs it, ⌫ in the indentation goes back a level, ▲ ▼ move through its lines before the
+  tape. Shift ⏎ (Shift+Enter) adds a line anywhere; anything but a block runs as one line.
+  Python-defined functions aren't saved across reloads (only calculator syntax is).
 - **Results** carry `latex`, `text` (single-line source, so a tap can paste it back), an optional
   `float`, and a `label` for assignments. Objects that can't round-trip as text insert as `$n`.
 - **Persistence** is IndexedDB (`calc` db, `kv` store: `tape`, `state`). The tape holds plot
@@ -184,4 +188,4 @@ database, then reload.
 | `A[0, 1] = 5`, `v[0] = 9` | Change part of a defined value |
 | `:clear`, `:reset` | Empty the tape; also forget all variables |
 | `:m`, `:v`, `:h` | Open the menu, vars, help (`:menu`, `:vars`, `:help`) |
-| `def …`, `for …`, `import …`, anything else | Run as plain Python, one line (`;` between statements) |
+| `def …`, `for …`, `import …`, anything else | Run as plain Python; a block (`def f(n):` ⏎ …) takes several lines, ⏎ on an empty one runs it |

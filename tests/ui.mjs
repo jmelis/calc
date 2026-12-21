@@ -131,6 +131,37 @@ await page.keyboard.press("ArrowDown");
 await page.keyboard.press("Enter");
 check((await line()) === "factor()", "a keyboard's digits and arrows in menus", await line());
 await page.keyboard.press("Escape");
+// a Python block: ⏎ adds a line, indented after a ":", ⌫ goes back a level, ▲ ▼ go through
+// its lines, and ⏎ on an empty line runs it
+await page.keyboard.type("def g(n):");
+await key("⏎");
+check((await line()) === "def g(n):\n    ", "⏎ after a : indents", await line());
+await page.keyboard.type("if n > 1:");
+await key("⏎");
+await page.keyboard.type("return n + 1");
+await key("⏎");
+await key("⌫");
+check((await line()) === "def g(n):\n    if n > 1:\n        return n + 1\n    ", "⌫ goes back a level", await line());
+await page.keyboard.type("return 0");
+await key("▲");
+const lineNumber = () => page.evaluate(() => input.value.slice(0, input.selectionStart).split("\n").length);
+check((await lineNumber()) === 3 && (await page.evaluate(() => state.selected)) === null, "▲ goes up a line in a block", await lineNumber());
+await key("▼");
+await keys("⏎", "⏎");
+await settled();
+check((await last()).input === "def g(n):\n    if n > 1:\n        return n + 1\n    return 0" && !(await last()).error, "⏎ on an empty line runs it", await last());
+await page.keyboard.type("g(4)");
+await key("⏎");
+await settled();
+check((await last()).result?.text === "5", "the block's function", (await last()).result);
+await page.keyboard.type("1+");
+await keys("shift", "⏎");
+check((await line()) === "1+\n", "shift ⏎ adds a line", await line());
+await page.keyboard.type("2");
+await key("⏎");
+await settled();
+check((await last()).input === "1+ 2" && (await last()).result?.text === "3", "any other input is one line", await last());
+
 // :m, :help typed and ⏎ open the menu, and its help
 await page.keyboard.type(":m");
 await page.keyboard.press("Enter");
@@ -190,6 +221,7 @@ check((await line()) === "", "holding a cell doesn't insert it", await line());
 // esc stops a computation
 await page.keyboard.type("while True: pass");
 await page.keyboard.press("Enter");
+await page.keyboard.press("Enter"); // a block: the second runs it
 await page.waitForFunction(() => state.entries.at(-1)?.pending);
 await key("esc");
 await settled();

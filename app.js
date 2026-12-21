@@ -232,8 +232,45 @@ function caretTo(at) {
 function backspace() {
   const { selectionStart: start, selectionEnd: end } = input;
   if (start === end && start === 0) return;
-  input.setRangeText("", start === end ? start - 1 : start, end, "end");
+  // in a line's indentation, back a level (4 spaces)
+  const back = start === end && /^ +$/.test(lineBefore()) ? ((lineBefore().length - 1) % 4) + 1 : 1;
+  input.setRangeText("", start === end ? start - back : start, end, "end");
   edited();
+}
+
+// --- Python blocks: a line starting with one of these takes more lines, as IPython does: ⏎ adds
+// a line (indented after a ":"), ⏎ on an empty one runs it. shift ⏎ adds a line to any input
+const BLOCK = /^(def|class|for|while|if|with|try|async)\b/;
+
+// the line the caret is on, up to the caret
+function lineBefore() {
+  const at = input.selectionStart;
+  return input.value.slice(input.value.lastIndexOf("\n", at - 1) + 1, at);
+}
+
+function newline() {
+  const line = lineBefore();
+  const indent = line.match(/^ */)[0] + (line.trimEnd().endsWith(":") ? "    " : "");
+  input.setRangeText(`\n${indent}`, input.selectionStart, input.selectionEnd, "end");
+  edited();
+}
+
+// the caret a line up or down, keeping its column; false on the first (last) line
+function moveLine(delta) {
+  const v = input.value;
+  const at = input.selectionStart;
+  const start = v.lastIndexOf("\n", at - 1) + 1;
+  const column = at - start;
+  if (delta < 0) {
+    if (start === 0) return false;
+    caretTo(Math.min(v.lastIndexOf("\n", start - 2) + 1 + column, start - 1));
+  } else {
+    const end = v.indexOf("\n", at);
+    if (end < 0) return false;
+    const next = v.indexOf("\n", end + 1);
+    caretTo(Math.min(end + 1 + column, next < 0 ? v.length : next));
+  }
+  return true;
 }
 
 function clearLine() {
@@ -249,8 +286,14 @@ function edited() {
   schedulePreview();
 }
 
+function enter() {
+  if (BLOCK.test(input.value) && lineBefore().trim()) newline();
+  else submit();
+}
+
 function submit() {
-  let src = input.value.replace(/\s*\n\s*/g, " ").trim();
+  // a Python block keeps its lines; anything else is one line (pasted, or shift ⏎)
+  let src = BLOCK.test(input.value) ? input.value.trimEnd() : input.value.replace(/\s*\n\s*/g, " ").trim();
   // ⏎ on an empty line repeats the last entry, like a calculator (ans*2, ⏎, ⏎, ...)
   if (!src) src = state.entries.at(-1)?.input ?? "";
   if (!src) return;
@@ -442,16 +485,18 @@ function navigate(action) {
     else if (action === "esc" || action === "left") menuBack();
     return;
   }
-  if (action === "up") moveSelection(-1);
-  else if (action === "down") moveSelection(1);
-  else if (action === "esc") {
+  // ▲ ▼ go through the lines of a block, then the tape
+  if (action === "up" || action === "down") {
+    const delta = action === "up" ? -1 : 1;
+    if (state.selected || !moveLine(delta)) moveSelection(delta);
+  } else if (action === "esc") {
     if (state.entries.some((e) => e.pending)) send({ type: "interrupt" });
     else if (state.alpha === "lock") setAlpha(null);
     else if (state.selected) select(null);
     else clearLine();
   } else if (action === "enter") {
     if (state.selected) insertCell(state.selected);
-    else submit();
+    else enter();
   } else {
     select(null);
     if (action === "left") moveCaret(-1);
@@ -470,6 +515,12 @@ input.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (action) navigate(action);
     else menuPick(Number(e.key) - 1);
+  } else if (plain && e.key === "Enter" && e.shiftKey) {
+    e.preventDefault();
+    newline();
+  } else if (plain && e.key === "Backspace" && /^ +$/.test(lineBefore()) && input.selectionStart === input.selectionEnd) {
+    e.preventDefault();
+    backspace(); // back an indentation level
   } else if (action && (state.selected || !["left", "right"].includes(action))) {
     e.preventDefault(); // ◀ ▶ move the caret as usual; the rest are ours
     navigate(action);
@@ -583,7 +634,7 @@ const KEYS = [
   key("0", "0", null, "digit"),
   key(".", ".", null, "digit"),
   key("ans", "ans", null, "word"),
-  { label: "⏎", nav: "enter", kind: "enter" },
+  { label: "⏎", nav: "enter", kind: "enter", shift: { label: "↵", run: newline } },
 ];
 
 // alpha's letters, row by row from sin, then a space, _ and " (for names in stats: Normal("X", 0, 1))
