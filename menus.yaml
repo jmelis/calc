@@ -8,7 +8,7 @@
 #     ...
 #
 # The first nine of a menu are numbered, and a digit picks one (menu 2 2); the rest are
-# reached only with ▲ ▼, so past nine, make a submenu. Quote what isn't a plain word (anything with : # [ ] { } or a comma,
+# reached only with ▲ ▼, so past nine, make a submenu. Submenus go last, at the bottom. Quote what isn't a plain word (anything with : # [ ] { } or a comma,
 # or starting with a digit or one of > ! * & |). tests/test_menus.py checks the file:
 # labels unique within a menu, and every function it types exists.
 
@@ -58,6 +58,13 @@ trig:
   °: { type: "°", about: "Degrees: sin(30°)" }
   deg: { type: "deg(|)", about: "Radians to degrees" }
   rad: { type: "rad(|)", about: "Degrees to radians" }
+  atan2: { type: "atan2(|, )", about: "The angle of the point (x, y): atan2(y, x)" }
+  trigsimp: { type: "trigsimp(|)", about: "Simplify trigonometric expressions" }
+  expand_trig: { type: "expand_trig(|)", about: "sin(2x) as 2 sin(x) cos(x), and so on" }
+  sec csc cot:
+    sec: { type: "sec(|)", about: "Secant" }
+    csc: { type: "csc(|)", about: "Cosecant" }
+    cot: { type: "cot(|)", about: "Cotangent" }
   hyper:
     sinh: { type: "sinh(|)", about: "Hyperbolic sine" }
     cosh: { type: "cosh(|)", about: "Hyperbolic cosine" }
@@ -65,13 +72,6 @@ trig:
     asinh: { type: "asinh(|)", about: "Inverse hyperbolic sine" }
     acosh: { type: "acosh(|)", about: "Inverse hyperbolic cosine" }
     atanh: { type: "atanh(|)", about: "Inverse hyperbolic tangent" }
-  atan2: { type: "atan2(|, )", about: "The angle of the point (x, y): atan2(y, x)" }
-  sec csc cot:
-    sec: { type: "sec(|)", about: "Secant" }
-    csc: { type: "csc(|)", about: "Cosecant" }
-    cot: { type: "cot(|)", about: "Cotangent" }
-  trigsimp: { type: "trigsimp(|)", about: "Simplify trigonometric expressions" }
-  expand_trig: { type: "expand_trig(|)", about: "sin(2x) as 2 sin(x) cos(x), and so on" }
 num:
   abs: { type: "abs(|)", about: "Absolute value" }
   round: { type: "round(|, 2)", about: "Round to some decimals" }

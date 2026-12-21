@@ -95,30 +95,37 @@ await keys("alpha", "alpha", "7", "6", "7", "esc", "7");
 check((await line()) === "lsl7", "alpha alpha locks until esc", await line());
 await key("esc");
 
-// menus: a digit picks; ▲ ▼ ⏎ (round from the ends); submenus; esc goes up
+// menus: a digit picks; ▲ ▼ ⏎ (round from the ends); submenus; esc goes up; menu opens
+// where it was left, menu again goes to the top, and at the top closes
 await keys("menu", "2", "2");
 check((await line()) === "factor()", "menu 2 2", await line());
 await key("esc");
-await keys("menu", "▼", "⏎", "▼", "▼", "⏎");
-check((await line()) === "expand()", "menu ▼ ⏎ ▼ ▼ ⏎", await line());
+await key("menu");
+check((await menuTitle()) === "menu › alg", "menu opens where it was left", await menuTitle());
+await keys("▼", "⏎");
+check((await line()) === "expand()", "▼ ⏎ from factor", await line());
 await key("esc");
+await keys("menu", "menu");
+check((await menuTitle()) === "menu", "menu in a submenu goes to the top", await menuTitle());
+await key("menu");
+check((await menuTitle()) === null, "menu at the top closes", await menuTitle());
 await keys("menu", "2", "▲", "⏎", "⏎");
 check((await line()) === "Eq(, )", "▲ round to the last, a submenu", await line());
 await key("esc");
-await keys("menu", "6", "8");
+await keys("menu", "menu", "6", "8");
 check((await menuTitle()) === "menu › stat › probability", "a submenu", await menuTitle());
 await key("1");
 check((await line()) === 'Normal("X", , 1)', "an item in a submenu", await line());
 await key("esc");
-await keys("menu", "1", "esc");
-check((await menuTitle()) === "menu", "esc goes up a level", await menuTitle());
-await key("esc");
+await keys("menu", "esc");
+check((await menuTitle()) === "menu › stat", "esc goes up a level", await menuTitle());
+await keys("esc", "esc");
 check((await menuTitle()) === null, "esc at the top closes", await menuTitle());
 await page.keyboard.press("Escape");
 await keys("menu", "5", "4");
 check((await line()) === "ans.inv()", "a method on an empty line applies to ans", await line());
 await key("esc");
-await key("menu");
+await keys("menu", "menu");
 await page.keyboard.press("2");
 await page.keyboard.press("ArrowDown");
 await page.keyboard.press("Enter");

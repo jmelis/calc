@@ -86,8 +86,9 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
 - **Menus** (`menu`: `menus.yaml`; `vars`: `ans` and what's defined) are lists over the screen,
   the current line in inverse video: ▲ ▼ move (round from the ends), ⏎ or ▶ picks, and the
   first nine also by their digit (menu 2 2 is factor); the rest are reached only by ▲ ▼. A
-  submenu opens in its place (the title shows the path), esc or ◀ goes back up, and the menu's
-  key again closes it. Any other key closes it and does what it does. A function worth finding
+  submenu opens in its place (the title shows the path), esc or ◀ goes back up. `menu` opens
+  where it was left (`lastMenu`); pressed again it goes to the top, and at the top closes it.
+  Any other key closes it and does what it does. A function worth finding
   goes in `menus.yaml`, with a line saying what it is.
 - **Keyboard**: the same as the keys (`navigate`): ↑ ↓ the tape or a menu, ⏎ inserts the selected
   cell or evaluates (on an empty line: repeats the last entry), Esc closes a menu, lets go of

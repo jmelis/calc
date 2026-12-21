@@ -311,24 +311,36 @@ function varsMenu() {
   return [["ans", "ans", "the last result"], ...defined];
 }
 
+let lastMenu = null; // where the menu key's menu was left, to open there again
+
 function openMenu(label) {
-  if (state.menu?.[0].label === label) return closeMenu(); // its key again
+  if (state.menu?.[0].label === label) {
+    // its key again: from a submenu to the top, from the top closed
+    if (state.menu.length === 1) return closeMenu();
+    state.menu = state.menu.slice(0, 1);
+    return renderMenu();
+  }
+  if (state.menu) closeMenu();
   select(null);
-  const items = label === "vars" ? varsMenu() : MENU instanceof Error ? [] : (MENU ?? [["loading…", "", ""]]);
-  state.menu = [{ label, items, index: 0 }];
+  if (label === "menu" && lastMenu?.[0].items === MENU) state.menu = lastMenu;
+  else {
+    const items = label === "vars" ? varsMenu() : MENU instanceof Error ? [] : (MENU ?? [["loading…", "", ""]]);
+    state.menu = [{ label, items, index: 0 }];
+  }
   renderMenu();
 }
 
 function closeMenu() {
+  if (state.menu?.[0].label === "menu") lastMenu = state.menu;
   state.menu = null;
   menuEl.hidden = true;
   keypadEl.querySelector(".key.open")?.classList.remove("open");
 }
 
 function menuBack() {
+  if (state.menu.length === 1) return closeMenu();
   state.menu.pop();
-  if (state.menu.length) renderMenu();
-  else closeMenu();
+  renderMenu();
 }
 
 function menuMove(delta) {
