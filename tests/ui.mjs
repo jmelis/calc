@@ -55,9 +55,28 @@ await tap(".entry:last-child .decimal");
 check((await line()).startsWith("0.3333"), "a tap on the decimal value inserts it", await line());
 await key("C");
 
-// the function list inserts with the caret inside the brackets
+// the f(x) page: functions with the caret inside the brackets, around a selection
 await key("f(x)");
-check(await page.isVisible("#sheet"), "f(x) opens the list", false);
+await key("sin");
+check((await line()) === "sin()", "sin", await line());
+await page.keyboard.press("Escape");
+await page.keyboard.type("x+1");
+await page.evaluate(() => input.select());
+await key("√");
+check((await line()) === "sqrt(x+1)", "√ around a selection", await line());
+await page.keyboard.press("Escape");
+
+// the abc page: letters, ⇧ a capital
+await key("abc");
+await keys("⇧", "E", "q");
+check((await line()) === "Eq", "⇧ e q", await line());
+await keys("⌫", "⌫");
+await key("123");
+
+// the function list (all…) inserts with the caret inside the brackets
+await key("f(x)");
+await key("all…");
+check(await page.isVisible("#sheet"), "all… opens the list", false);
 await page.locator("#sheet .row", { hasText: "factor" }).first().scrollIntoViewIfNeeded();
 await tap('#sheet .row:has(code.name:text-is("factor"))');
 check(!(await page.isVisible("#sheet")), "picking closes the list", true);
@@ -71,7 +90,7 @@ check((await last()).result?.text === "(x - 3)*(x - 2)", "factor(x^2 - 5x + 6)",
 // ↑ brings back what was typed
 await page.keyboard.press("ArrowUp");
 check((await line()) === "factor(x^2 - 5x + 6)", "↑", await line());
-await key("C");
+await page.keyboard.press("Escape");
 
 // a reload keeps the tape and the variables
 await page.keyboard.type("a = 7");

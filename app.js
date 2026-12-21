@@ -1,5 +1,5 @@
 // The calculator's page: a tape of entries over the input, a keypad under them, and the
-// function list (f(x)) over the screen. Python runs in a worker (backend.js, worker.js):
+// function list (all…) over the screen. Python runs in a worker (backend.js, worker.js):
 // this sends what's typed and shows what comes back.
 
 const tapeEl = document.getElementById("tape");
@@ -16,6 +16,8 @@ const state = {
   catalog: [], // the function list (py/calc/catalog.py)
   names: { variables: [], functions: [], defined: [] },
   back: -1, // ↑ ↓: how many inputs back the line is (-1: it isn't one of them)
+  page: "123", // the keypad's page: 123, fx, abc
+  caps: false, // ⇧: the next letter is a capital
 };
 
 const backend = new Backend(onMessage);
@@ -108,7 +110,7 @@ function renderEntry(entry) {
 
 function renderTape() {
   tapeEl.replaceChildren(...state.entries.map(renderEntry));
-  if (!state.entries.length) tapeEl.append(el("p", "hint", "Type an expression and press ⏎. f(x) lists what you can type."));
+  if (!state.entries.length) tapeEl.append(el("p", "hint", "Type and press ⏎. f(x) has functions; all… lists everything."));
   scrollToEnd(tapeEl);
 }
 
@@ -276,7 +278,7 @@ function onPreview({ seq, latex }) {
   } else previewEl.classList.add("stale"); // unfinished (1/100+): the last one, dimmed
 }
 
-// --- the function list (f(x)) ------------------------------------------------------------------
+// --- the function list (all…) ------------------------------------------------------------------
 
 function openSheet() {
   const defined = state.names.defined.map((name) => ({
@@ -327,126 +329,128 @@ const toggleSheet = () => (sheetEl.hidden ? openSheet() : closeSheet());
 
 // --- the keypad -------------------------------------------------------------------------------
 //
-// A key types text (`type`, | where the caret goes) or does something (`run`). ⌫ and the
-// arrows repeat while held.
+// Three pages, picked by the tabs over them: 123 (numbers and operators), f(x) (the common
+// functions, and all… for the function list) and abc (letters; the phone's own keyboard is
+// never used, the input is inputmode="none"). ◀ ▶ are next to the tabs, and every page has
+// ⌫ and ⏎ in the same places. A key types text (`type`, | where the caret goes) or does
+// something (`run`); ⌫ and the arrows repeat while held.
 
-// abc: the phone's own keyboard, in place of the keypad until it's put away. The input
-// has inputmode="none" otherwise; iOS raises its keyboard only for a focus() made while
-// handling a tap, which this is
-function systemKeyboard() {
-  if (matchMedia("(pointer: coarse)").matches) {
-    document.documentElement.classList.add("typing");
-    input.inputMode = "text";
-    input.blur();
-  }
-  input.focus();
-}
-input.addEventListener("blur", () =>
-  setTimeout(() => {
-    if (document.activeElement === input) return;
-    document.documentElement.classList.remove("typing");
-    input.inputMode = "none";
-  }, 50),
-);
+const digit = (d) => ({ label: d, type: d, kind: "digit" });
+const op = (label, type) => ({ label, type, kind: "op" });
+const fn = (label, type) => ({ label, type, kind: "word" });
+const BACKSPACE = { label: "⌫", run: () => backspace(), repeat: true, kind: "fn" };
+const ENTER = { label: "⏎", run: () => submit(), kind: "enter" };
 
-const KEYS = [
-  { label: "f(x)", run: toggleSheet, kind: "fn sheet" },
-  { label: "abc", run: systemKeyboard, kind: "fn" },
-  { label: "◀", run: () => moveCaret(-1), repeat: true, kind: "fn" },
-  { label: "▶", run: () => moveCaret(1), repeat: true, kind: "fn" },
-  { label: "⌫", run: backspace, repeat: true, kind: "fn" },
-
-  { label: "C", run: clearLine, kind: "fn" },
-  { label: "(", type: "(" },
-  { label: ")", type: ")" },
-  { label: "^", type: "^" },
-  { label: "÷", type: "/", kind: "op" },
-
-  { label: "x", type: "x", kind: "var" },
-  { label: "7", type: "7", kind: "digit" },
-  { label: "8", type: "8", kind: "digit" },
-  { label: "9", type: "9", kind: "digit" },
-  { label: "×", type: "*", kind: "op" },
-
-  { label: "π", type: "pi" },
-  { label: "4", type: "4", kind: "digit" },
-  { label: "5", type: "5", kind: "digit" },
-  { label: "6", type: "6", kind: "digit" },
-  { label: "−", type: "-", kind: "op" },
-
-  { label: "√", type: "sqrt(|)" },
-  { label: "1", type: "1", kind: "digit" },
-  { label: "2", type: "2", kind: "digit" },
-  { label: "3", type: "3", kind: "digit" },
-  { label: "+", type: "+", kind: "op" },
-
-  { label: ",", type: ", " },
-  { label: "0", type: "0", kind: "digit" },
-  { label: ".", type: ".", kind: "digit" },
-  { label: "=", type: "=" },
-  { label: "⏎", run: submit, kind: "enter" },
+const TABS = [
+  { label: "123", page: "123" },
+  { label: "f(x)", page: "fx" },
+  { label: "abc", page: "abc" },
+  { label: "◀", run: () => moveCaret(-1), repeat: true },
+  { label: "▶", run: () => moveCaret(1), repeat: true },
 ];
 
+const PAGES = {
+  123: {
+    columns: 5,
+    keys: [
+      { label: "C", run: () => clearLine(), kind: "fn" }, { label: "(", type: "(" }, { label: ")", type: ")" }, { label: "^", type: "^" }, BACKSPACE,
+      digit("7"), digit("8"), digit("9"), op("÷", "/"), { label: "x", type: "x", kind: "var" },
+      digit("4"), digit("5"), digit("6"), op("×", "*"), { label: "=", type: "=" },
+      digit("1"), digit("2"), digit("3"), op("−", "-"), { label: "π", type: "pi" },
+      digit("0"), digit("."), { label: ",", type: ", " }, op("+", "+"), ENTER,
+    ],
+  },
+  fx: {
+    columns: 5,
+    keys: [
+      fn("sin", "sin(|)"), fn("cos", "cos(|)"), fn("tan", "tan(|)"), { label: "√", type: "sqrt(|)" }, BACKSPACE,
+      fn("asin", "asin(|)"), fn("acos", "acos(|)"), fn("atan", "atan(|)"), fn("ln", "log(|)"), fn("log₁₀", "log(|, 10)"),
+      fn("eˣ", "exp(|)"), fn("n!", "factorial(|)"), fn("|x|", "abs(|)"), { label: "°", type: "°" }, fn("plot", "plot(|)"),
+      fn("d/dx", "diff(|, x)"), fn("∫", "integrate(|, x)"), fn("lim", "limit(|, x, 0)"), fn("Σ", "summation(|, (k, 1, n))"), fn("simplify", "simplify(|)"),
+      fn("solve", "solve(|, x)"), fn("factor", "factor(|)"), fn("expand", "expand(|)"), { label: "all…", run: () => toggleSheet(), sheet: true, kind: "fn sheet" }, ENTER,
+    ],
+  },
+  abc: {
+    columns: 10,
+    keys: [
+      ..."1234567890".split("").map(digit),
+      ..."qwertyuiop", ..."asdfghjkl", { label: '"', type: '"' },
+      { label: "⇧", run: () => setCaps(!state.caps), kind: "fn caps" }, ..."zxcvbnm", { ...BACKSPACE, span: 2 },
+      { label: "(", type: "(" }, { label: ")", type: ")" }, { label: ",", type: ", " }, { label: "=", type: "=" },
+      { label: "space", type: " ", kind: "fn", span: 3 }, { label: "_", type: "_" }, { ...ENTER, span: 2 },
+    ].map((key) => (typeof key === "string" ? { label: key, type: key, letter: true } : key)),
+  },
+};
+
+function setCaps(on) {
+  state.caps = on;
+  renderKeypad();
+}
+
 function press(key) {
-  if (key.run !== toggleSheet) closeSheet();
-  if (key.type) insert(key.type);
+  if (!key.sheet) closeSheet();
+  if (key.page) {
+    state.page = key.page;
+    renderKeypad();
+  } else if (key.letter) {
+    insert(state.caps ? key.type.toUpperCase() : key.type);
+    if (state.caps) setCaps(false);
+  } else if (key.type) insert(key.type);
   else key.run();
 }
 
-function renderKeypad() {
-  keypadEl.replaceChildren(
-    ...KEYS.map((key, i) => {
-      const button = el("button", `key ${key.kind ?? ""}`, key.label);
-      button.type = "button";
-      button.dataset.i = i;
-      return button;
-    }),
-  );
+const keyOf = new Map(); // button -> its key
+
+function keyButton(key, className) {
+  const label = key.letter && state.caps ? key.label.toUpperCase() : key.label;
+  const button = el("button", `key ${className ?? ""} ${key.kind ?? ""}`, label);
+  button.type = "button";
+  if (key.span) button.style.gridColumn = `span ${key.span}`;
+  keyOf.set(button, key);
+  return button;
 }
 
-// Keys act on release, so iOS takes abc's focus() as part of the tap; held, ⌫ and the
-// arrows repeat instead
+function renderKeypad() {
+  keyOf.clear();
+  const tabs = el("div", "tabs");
+  tabs.append(...TABS.map((key) => keyButton(key, key.page === state.page ? "tab on" : "tab")));
+  const { columns, keys } = PAGES[state.page];
+  const page = el("div", `page page-${state.page}`);
+  page.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+  page.append(...keys.map((key) => keyButton(key, key.letter ? "letter" : "")));
+  keypadEl.replaceChildren(tabs, page);
+  if (state.caps) keypadEl.querySelector(".caps").classList.add("on");
+}
+
+// A key acts as it's pressed; held, ⌫ and the arrows repeat
 let held = null;
 keypadEl.addEventListener("pointerdown", (e) => {
   const button = e.target.closest(".key");
   if (!button || held) return;
   e.preventDefault(); // keep the focus in the input
-  const key = KEYS[button.dataset.i];
-  held = { button, key, id: e.pointerId, repeated: false, timer: null };
+  const key = keyOf.get(button);
+  held = { button, id: e.pointerId, timer: null };
   button.classList.add("down");
+  press(key);
   if (key.repeat) {
     const again = () => {
-      held.repeated = true;
       press(key);
       held.timer = setTimeout(again, 70);
     };
     held.timer = setTimeout(again, 400);
   }
 });
-function release(e, act) {
+function release(e) {
   if (!held || e.pointerId !== held.id) return;
-  const { button, key, repeated, timer } = held;
+  clearTimeout(held.timer);
+  held.button.classList.remove("down");
   held = null;
-  clearTimeout(timer);
-  button.classList.remove("down");
-  if (act && !repeated) press(key);
 }
-keypadEl.addEventListener("pointerup", (e) => release(e, true));
-keypadEl.addEventListener("pointercancel", (e) => release(e, false));
+keypadEl.addEventListener("pointerup", release);
+keypadEl.addEventListener("pointercancel", release);
 // no double-tap zoom or focus change from the keys
 keypadEl.addEventListener("touchstart", (e) => e.target.closest(".key") && e.preventDefault(), { passive: false });
 keypadEl.addEventListener("contextmenu", (e) => e.preventDefault());
-
-// iOS covers the page with its keyboard instead of resizing it: follow the visual
-// viewport, so the input stays above the keyboard
-function fitViewport() {
-  const vv = window.visualViewport;
-  if (!vv || vv.scale > 1.01) return; // zoomed in: leave the layout alone
-  document.documentElement.style.setProperty("--app-height", `${vv.height}px`);
-  document.documentElement.style.setProperty("--app-top", `${vv.offsetTop}px`);
-}
-window.visualViewport?.addEventListener("resize", fitViewport);
-window.visualViewport?.addEventListener("scroll", fitViewport);
 
 // --- messages from the backend -----------------------------------------------------------------
 
@@ -480,5 +484,4 @@ function onMessage(msg) {
 }
 
 renderKeypad();
-fitViewport();
 backend.start();
