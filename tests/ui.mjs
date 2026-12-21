@@ -169,6 +169,10 @@ check((await menuTitle()) === "menu › alg", ":m is the menu key", await menuTi
 check((await line()) === "", ":m leaves the line empty", await line());
 await page.keyboard.press("Escape");
 await page.keyboard.press("Escape");
+await page.keyboard.press("Control+p");
+check((await menuTitle()) === "menu", "Ctrl+P is the menu key", await menuTitle());
+await page.keyboard.press("Control+p");
+check((await menuTitle()) === null, "Ctrl+P at the top closes", await menuTitle());
 await page.keyboard.type(":help");
 await page.keyboard.press("Enter");
 check((await menuTitle()) === "menu › more › help", ":help", await menuTitle());

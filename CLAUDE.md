@@ -93,8 +93,8 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
 - **Keyboard**: the same as the keys (`navigate`): ↑ ↓ the tape or a menu, ⏎ inserts the selected
   cell or evaluates (on an empty line: repeats the last entry), Esc stops a computation,
   closes a menu, lets go of the selection or clears the line, digits pick in a menu. The
-  system's copy key (Cmd+C on a Mac) copies the selected tape cell; `CTRL`: Ctrl+L clears the
-  tape, Ctrl+U deletes to the start of the line. `:m`, `:v`, `:h` (`:menu`, `:vars`,
+  system's copy key (Cmd+C on a Mac) copies the selected tape cell; `CTRL`: Ctrl+P is the `menu` key, Ctrl+L
+  clears the tape, Ctrl+U deletes to the start of the line. `:m`, `:v`, `:h` (`:menu`, `:vars`,
   `:help`) and ⏎ open the menu, vars, help (`COMMANDS`). The keys' list is in `menus.yaml` (more › help › keybindings): keep it current. An
   operator first continues from `ans` (`--5` types `-5`).
 - **Interrupt** (esc, the entry's *stop*) terminates the worker and starts a new one from the

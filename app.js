@@ -538,9 +538,11 @@ input.addEventListener("input", edited);
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
-// Ctrl+L clears the tape (as :clear, keeping the line), Ctrl+U deletes to the start of the
-// line; Ctrl+A and Ctrl+E (start and end) are the browser's own on a Mac
+// Ctrl+P is the menu key (not print), Ctrl+L clears the tape (as :clear, keeping the line),
+// Ctrl+U deletes to the start of the line; Ctrl+A and Ctrl+E (start and end) are the
+// browser's own on a Mac
 const CTRL = {
+  p: () => openMenu("menu"),
   l: () => send({ type: "clear" }),
   u: () => {
     input.setRangeText("", 0, input.selectionStart);

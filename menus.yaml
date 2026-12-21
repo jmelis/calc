@@ -169,6 +169,6 @@ more:
       esc: { type: "", about: "Stop a computation, back out of a menu, let go of the selection, or clear the line" }
       ":m :v :h": { type: "", about: "Typed, then ⏎: the menu, vars, this help (:menu :vars :help)" }
       Cmd+C: { type: "", about: "Copy the cell ▲ ▼ selected (Ctrl+C off a Mac; on a phone, hold a cell)" }
-      Ctrl+L: { type: "", about: "Clear the tape (:clear), keeping the line" }
-      Ctrl+U: { type: "", about: "Delete to the start of the line (Ctrl+A, Ctrl+E: go to the start, the end)" }
+      Ctrl+P: { type: "", about: "The menu key: where it was left, then the top, then closed" }
+      Ctrl+L Ctrl+U: { type: "", about: "Clear the tape (:clear); delete to the start of the line (Ctrl+A, Ctrl+E: start, end)" }
       shift ⏎: { type: "", about: "A new line. In a Python block (def, for, if…) ⏎ adds lines, ⏎ on an empty one runs it" }
