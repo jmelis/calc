@@ -1,5 +1,4 @@
 import pytest
-from sympy import beta
 
 from calc.session import Session, configure_matplotlib, warm_up_plotting
 
@@ -10,11 +9,10 @@ def run(session, src, entry_id=1):
     return payload
 
 
-def test_exact_float_and_degrees_views():
+def test_exact_and_decimal_values():
     result = run(Session(), "atan(1)")["result"]
     assert result["text"] == "pi/4"
     assert result["float"]["text"] == "0.785398163397448"
-    assert result["degrees"]["text"] == "45°"
 
 
 @pytest.mark.parametrize(
@@ -49,7 +47,7 @@ def test_numbers_are_never_run_together():
 
 def test_no_float_view_when_it_adds_nothing():
     result = run(Session(), "x^2 + 1")["result"]
-    assert "float" not in result and "degrees" not in result
+    assert "float" not in result
 
 
 def test_assign_define_and_ans():
@@ -66,20 +64,6 @@ def test_references_and_text_round_trip():
     text = s.run("$1", 2)["result"]["text"]
     assert "\n" not in text  # single line, so it can be pasted back
     assert run(s, text, 3)["result"]["text"] == text
-
-
-def test_rpn_steps_run_on_values_and_show_as_text():
-    """An RPN step (backend.js's apply) runs on $n, with brackets ($3! wouldn't read), and the
-    tape shows it with the levels' text."""
-    s = Session()
-    run(s, "x^2", 1)
-    run(s, "4", 2)
-    payload = s.run("($1).subs(x, $2)", 4, shown="(x**2).subs(x, 4)")
-    assert payload["result"]["text"] == "16"
-    assert payload["input_latex"] == s.preview("(x**2).subs(x, 4)")
-    assert s.run("($2)!", 5)["result"]["text"] == "24"
-    assert s.run("($1) = ($2)", 6)["result"]["text"] == "Eq(x**2, 4)"
-    assert s.run("a = ($2)", 7)["result"]["label"] == "a"
 
 
 def test_python_fallback_and_output():
@@ -138,26 +122,13 @@ def test_random_variables_are_saved():
     assert run(Session(s.state()), "pdf(X, 0)")["result"]["text"] == "exp(-4)"
 
 
-def test_help_prints_the_documentation():
-    output = run(Session(), "help(cdf)")["outputs"][0]["text"]
-    assert "P(X <= x)" in output
-
-
 def test_state_restores_variables():
     s = Session()
     run(s, "a = 22/35", 1)
     run(s, "f(x) = x^2", 2)
     restored = Session(s.state())
     assert run(restored, "a + f(2) + $1")["result"]["text"] == "184/35"
-    assert [v["name"] for v in restored.variables()] == ["ans", "a", "f"]
-
-
-def test_forget_restores_shadowed_names():
-    s = Session()
-    run(s, "beta = 2")
-    s.forget("beta")
-    assert s.ns["beta"] is beta
-    assert "beta" not in [v["name"] for v in s.variables()]
+    assert restored.names()["defined"] == ["a", "f"]
 
 
 def test_unreadable_state_is_ignored():
@@ -185,20 +156,6 @@ def test_python_statements_run_as_python():
     run(s, "def double(x): y = 2*x; return y")
     assert run(s, "double(21)")["result"]["text"] == "42"
     assert run(s, "for i in range(2): print(i)")["outputs"][0]["text"] == "0\n1\n"
-
-
-def test_forgetting_can_be_undone():
-    s = Session()
-    run(s, "a = [1, 2]")
-    run(s, "f(x) = x^2")
-    saved = {name: s.pickled(name) for name in ("a", "f")}
-    for name in saved:
-        s.forget(name)
-    assert s.run("f(3)", 2)["result"]["text"] != "9"
-    for name, data in saved.items():
-        s.unforget(name, data)
-    assert run(s, "f(3) + a[0]")["result"]["text"] == "10"
-    assert s.pickled("undefined") is None
 
 
 def test_python_lines_are_plain_python():

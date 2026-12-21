@@ -1,6 +1,5 @@
-"""The touch layout worked by its keys alone (keypad.mjs): the menus, settings, vars, the catalog and
-help on the screen, as they'd have to work on a calculator with no touch screen. Needs
-node with Playwright and its Chromium, and Pyodide from the CDN; skipped without them."""
+"""The page on an emulated phone (ui.mjs): typing, the keypad, results, the function list.
+Needs node with Playwright and its Chromium, and Pyodide from the CDN; skipped without them."""
 import functools
 import http.server
 import shutil
@@ -38,8 +37,8 @@ def site():
     server.shutdown()
 
 
-def test_views_work_by_keys_alone(site):
-    run = subprocess.run(["node", str(ROOT / "tests/keypad.mjs"), site], capture_output=True, text=True, timeout=300)
+def test_the_page(site):
+    run = subprocess.run(["node", str(ROOT / "tests/ui.mjs"), site], capture_output=True, text=True, timeout=300)
     if run.returncode == 77:
         pytest.skip(f"Python didn't start in the page (offline?): {run.stdout.strip()}")
     assert run.returncode == 0, run.stdout + run.stderr

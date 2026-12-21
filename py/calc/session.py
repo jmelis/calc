@@ -21,13 +21,12 @@ import warnings
 from numbers import Number
 from tokenize import TokenError
 
-from sympy import Basic, Eq, Float, Function, Integer, Lambda, NumberSymbol, Rational, Symbol, pi, sstr
+from sympy import Basic, Eq, Float, Function, Integer, Lambda, NumberSymbol, Rational, Symbol, sstr
 from sympy.matrices import MatrixBase
 from sympy.printing.latex import LatexPrinter
 
-from . import docs, stats
+from . import stats
 from .catalog import catalog_entries
-from .graphs import Graph, iplot, sample_text
 from .matrices import MAKERS, matrix_text
 from .parser import _GLOBALS, REFS_NAME, classify, is_statement, parse, to_python
 from .preview import _symbol, preview
@@ -110,25 +109,19 @@ class Session:
         self.ns[REFS_NAME] = self.out
         self.ns["ans"] = Integer(0)
         self.ns.update(stats.FUNCTIONS)
-        self.ns["help"] = docs.help  # SymPy's docstrings, which the browser's bundle leaves out
-        self.ns["iplot"] = iplot
         self.ns["plt"] = _LazyModule("matplotlib.pyplot")  # plt.plot(xs, ys): data, not expressions
         self.ns.update(MAKERS)  # M[1, 2], V[1, 2]; here, not only in _GLOBALS, or the parser makes M a Symbol
         for name in PLOT_FUNCTIONS:
             if name in self.ns:
                 self.ns[name] = _unlabeled(self.ns[name])
-        self.base = dict(self.ns)  # what forget() restores a shadowed name to
         if state:
             self._restore(state)
 
     # --- the page's requests ------------------------------------------------
 
-    def run(self, src, entry_id, shown=None):
-        """
-        Evaluate one submission: {input_latex, outputs, result?, error?, names}. `shown` is
-        what the tape shows for it instead of `src` (an RPN step: `$4 + $5` reads as `3 + 4`).
-        """
-        payload = {"input_latex": self.preview(shown or src)}  # before evaluating: what was typed, with the names known then
+    def run(self, src, entry_id):
+        """Evaluate one submission: {input_latex, outputs, result?, error?, names}."""
+        payload = {"input_latex": self.preview(src)}  # before evaluating: what was typed, with the names known then
         stdout = io.StringIO()
         try:
             with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stdout), warnings.catch_warnings():
@@ -140,10 +133,7 @@ class Session:
         payload["outputs"] = ([{"kind": "text", "text": stdout.getvalue()}] if stdout.getvalue() else []) + _figures()
 
         if outcome is not None:
-            if isinstance(outcome.value, Graph):
-                payload["outputs"].append(outcome.value.output(latex))
-                outcome.value = None  # the graph is the output
-            elif _is_plot(outcome.value):
+            if _is_plot(outcome.value):
                 outcome.value = None  # the figure is in outputs; the plot object's repr is noise
             if outcome.value is not None:
                 self.out[entry_id] = outcome.value
@@ -161,12 +151,8 @@ class Session:
         except Exception:
             return None
 
-    def sample(self, exprs, var, xmin, xmax):
-        """New samples for an iplot graph's x range, as the page zooms and pans."""
-        return sample_text(exprs, var, xmin, xmax)
-
     def names(self):
-        """Names defined beyond plain sympy: kept whole (ab isn't a*b) and offered for completion."""
+        """Names defined beyond plain sympy: the preview keeps them whole, and the function list shows the defined ones."""
         variables, functions = [], []
         for name, value in self.ns.items():
             if name.startswith("_") or _GLOBALS.get(name) is value or isinstance(value, types.ModuleType):
@@ -178,45 +164,6 @@ class Session:
 
     def catalog(self):
         return catalog_entries()
-
-    def variables(self):
-        """What's defined (via a = …, f(x) = …) with current values, for the Memory panel."""
-        items = []
-        for name in ["ans", *sorted((n for n in self.defined if n in self.ns), key=str.lower)]:
-            value = self.ns[name]
-            if isinstance(value, Lambda):
-                label = latex(Function(name)(*value.variables))
-                body, kind = latex(value.expr), "function"
-            else:
-                label = r"\mathrm{ans}" if name == "ans" else latex(Symbol(name))
-                body = latex(value) if _is_symbolic(value) else rf"\text{{{type(value).__name__}}}"
-                kind = "last result" if name == "ans" else "variable"
-            items.append({"name": name, "latex": f"{label} = {body}", "kind": kind})
-        return items
-
-    def forget(self, name):
-        """Delete a variable defined in the calculator; a shadowed sympy name comes back."""
-        if name in self.defined:
-            self.defined.discard(name)
-            self.ns.pop(name, None)
-            if name in self.base:
-                self.ns[name] = self.base[name]
-        return self.variables()
-
-    def pickled(self, name):
-        """A defined name's value, pickled (base64), so forgetting it can be undone; None
-        if it isn't defined or doesn't pickle."""
-        if name not in self.defined or name not in self.ns:
-            return None
-        try:
-            return base64.b64encode(pickle.dumps(self.ns[name])).decode()
-        except Exception:
-            return None
-
-    def unforget(self, name, data):
-        """Undo forget(): define `name` again with the value pickled() returned."""
-        self._assign(name, pickle.loads(base64.b64decode(data)))
-        return self.variables()
 
     def state(self):
         """Variables, ans and $n values, pickled (what doesn't pickle is dropped)."""
@@ -296,8 +243,8 @@ class Session:
 
     def _describe(self, entry_id, outcome):
         """
-        How the page shows a result: exact LaTeX plus, when they say something new, a
-        float and a degrees view; `text` is what's inserted when the result is picked.
+        How the page shows a result: exact LaTeX plus, when it says something new, its
+        decimal value; `text` is what's inserted when the result is tapped.
         """
         value = outcome.value
         result = {"label": outcome.label}
@@ -316,8 +263,6 @@ class Session:
                         result["float"]["items"] = items
                 except Exception:
                     pass
-            if degrees := _degrees(value):
-                result["degrees"] = degrees
             return result
         rendered = None
         if not isinstance(value, type):  # a class's _repr_latex_ is unbound: type(100) is Integer
@@ -463,17 +408,6 @@ def _items(value, **settings):
     else:
         items = [latex(v, **settings) for v in value]
     return {"open": brackets[0], "close": brackets[1], "items": items}
-
-
-def _degrees(value):
-    """The value read as an angle in radians, in degrees: pi/4 -> 45°. Only for real numbers."""
-    if not isinstance(value, Basic) or isinstance(value, bool) or not value.is_number or value.is_real is not True:
-        return None
-    degrees = value * 180 / pi  # no simplify(): pi multiples cancel on their own, and it was most of a run's time
-    if not degrees.is_Rational:
-        degrees = degrees.evalf(FLOAT_DIGITS)
-    text = sstr(degrees, full_prec=False)
-    return {"latex": f"{latex(degrees, full_prec=False)}^{{\\circ}}", "text": f"{text}°"}
 
 
 def _text(value, **settings):

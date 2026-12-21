@@ -9,7 +9,7 @@
 
 const PYODIDE_VERSION = "314.0.7"; // ships sympy 1.14.0; keep pyproject.toml's dev pin in step
 const PYODIDE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
-const PY_FILES = ["__init__.py", "parser.py", "preview.py", "session.py", "catalog.py", "stats.py", "matrices.py", "graphs.py", "docs.py"];
+const PY_FILES = ["__init__.py", "parser.py", "preview.py", "session.py", "catalog.py", "stats.py", "matrices.py"];
 
 // SymPy and mpmath precompiled to bytecode by tools/build_bundle.py at deploy time:
 // imports ~5x faster than Pyodide's source packages. Without it (a checkout where it
@@ -26,9 +26,6 @@ const BUNDLE_PATH = `/home/pyodide/${BUNDLE}`;
 // The same for matplotlib and its dependencies, fetched with them on the first plot
 const PLOT_BUNDLE = "plot-bytecode.zip";
 const PLOT_BUNDLE_PATH = `/home/pyodide/${PLOT_BUNDLE}`;
-// The docstrings the bundle leaves out, fetched on the first help() (see py/calc/docs.py)
-const DOCS = "sympy-docs.zip";
-const DOCS_PATH = `/home/pyodide/${DOCS}`;
 
 // Download sizes as the browser sees them (decompressed), for the progress bar.
 // Pyodide doesn't report download progress, so these are fetched first, counting
@@ -46,8 +43,6 @@ const GLUE = `
 import base64, json, sys
 sys.path.insert(0, "/home/pyodide")
 from calc.session import Session, configure_matplotlib, warm_up_plotting
-from calc.graphs import warm_up_iplot
-from calc.docs import load as load_docs
 
 def _start(state_b64):
     global session
@@ -60,13 +55,11 @@ def _call(method, args_json):
 def _state():
     return base64.b64encode(session.state()).decode()
 
-def _unpack_bytecode(path, prefixes):
-    # __pycache__/*.pyc next to the installed sources, which Python then uses; only the
-    # packages just installed (prefixes, all if empty), or the rest would be stray folders
+def _unpack_bytecode(path):
+    # __pycache__/*.pyc next to the installed sources, which Python then uses
     import os, sysconfig, zipfile
     with zipfile.ZipFile(path) as bundle:
-        names = [n for n in bundle.namelist() if n.startswith(tuple(prefixes) or "")]
-        bundle.extractall(sysconfig.get_path("purelib"), names)
+        bundle.extractall(sysconfig.get_path("purelib"))
     os.remove(path)
 `;
 
@@ -74,7 +67,7 @@ let pyodide = null;
 let pyCall = null; // GLUE's functions, fetched once: each globals.get makes a proxy
 let pyState = null;
 let usingBundle = false;
-const loading = {}; // extra name -> promise, once its packages have started loading
+let plotting = null; // a promise, once matplotlib has started loading
 
 const progress = (text, fraction) => self.postMessage({ progress: text, fraction });
 const mb = (bytes) => (bytes / 1e6).toFixed(1);
@@ -193,96 +186,53 @@ const OPS = {
     return started;
   },
 
-  async run({ src, entryId, shown = null }) {
+  async run({ src, entryId }) {
     await loadPackagesFor(src);
-    const payload = call("run", src, entryId, shown);
+    const payload = call("run", src, entryId);
     payload.state = pyState();
     return payload;
   },
 
-  preview({ src, target }) {
-    // typing a plot: start loading what it needs now, so it's ready (or nearly) by ⏎
-    if (target === "input") {
-      for (const name of extrasFor(src)) loadExtra(name).catch(() => {}); // run reports failures
-      if (wantsDocs(src)) loadDocs().catch(() => {});
-    }
+  preview({ src, typing }) {
+    // typing a plot: start loading matplotlib now, so it's ready (or nearly) by ⏎
+    if (typing && wantsPlotting(src)) loadPlotting().catch(() => {}); // run reports failures
     return call("preview", src);
   },
-
-  // an iplot graph zoomed or panned on the page: samples of the new range
-  async sample({ exprs, variable, xmin, xmax }) {
-    await loadExtra("iplot");
-    return call("sample", exprs, variable, xmin, xmax);
-  },
-  vars: () => ({ items: call("variables"), names: call("names") }),
-  forget: ({ name }) => {
-    const saved = call("pickled", name); // for undo, before it's gone
-    return { items: call("forget", name), names: call("names"), state: pyState(), saved };
-  },
-  unforget: ({ name, saved }) => ({ items: call("unforget", name, saved), names: call("names"), state: pyState() }),
 };
 
-// Big packages are only fetched when something needs them (or is being typed):
-// matplotlib for plot() and friends, numpy alone for iplot(). Their precompiled bytecode
-// (the plot bundle) comes with them, and a warm-up does the first use's one-time work
-// (imports, lambdify's numpy printer), so the first real one is as fast as any other.
-// Without the bundle they compile from source as usual.
-const EXTRAS = {
-  plot: { what: "matplotlib (first plot only)", packages: ["matplotlib"], bytecode: [], warmUp: "configure_matplotlib(); warm_up_plotting()" },
-  iplot: { what: "numpy (first iplot only)", packages: ["numpy"], bytecode: ["numpy/"], warmUp: "warm_up_iplot()" },
-};
+// matplotlib (~13 MB) is only fetched when something plots (or is being typed). Its
+// precompiled bytecode (the plot bundle) comes with it, and a warm-up does the first
+// plot's one-time work, so the first real one is as fast as any other. Without the
+// bundle it compiles from source as usual.
+// plot, plot_parametric, plot3d…; plt is matplotlib too
+const wantsPlotting = (src) => /\bplot|\bplt\b/.test(src);
 
-// \bplot: plot, plot_parametric, plot3d…, but not iplot; plt is matplotlib too
-const extrasFor = (src) => [/\bplot|\bplt\b/.test(src) && "plot", /\biplot\b/.test(src) && "iplot"].filter(Boolean);
-
-function loadExtra(name) {
-  const { what, packages, bytecode, warmUp } = EXTRAS[name];
-  loading[name] ??= (async () => {
-    progress(`Loading ${what}…`);
+function loadPlotting() {
+  plotting ??= (async () => {
+    progress("Loading matplotlib (first plot only)…");
     const [, bundle] = await Promise.all([
-      pyodide.loadPackage(packages),
+      pyodide.loadPackage(["matplotlib"]),
       fetch(bundleURL(PLOT_BUNDLE))
         .then((response) => (response.ok ? response.arrayBuffer() : null))
         .catch(() => null),
     ]);
     if (bundle) {
       pyodide.FS.writeFile(PLOT_BUNDLE_PATH, new Uint8Array(bundle));
-      pyodide.runPython(`_unpack_bytecode("${PLOT_BUNDLE_PATH}", ${JSON.stringify(bytecode)})`);
+      pyodide.runPython(`_unpack_bytecode("${PLOT_BUNDLE_PATH}")`);
     }
-    pyodide.runPython(warmUp);
+    pyodide.runPython("configure_matplotlib(); warm_up_plotting()");
   })()
     .catch((e) => {
-      delete loading[name]; // try again next time
+      plotting = null; // try again next time
       throw e;
     })
     .finally(() => progress(null));
-  return loading[name];
-}
-
-// help(): the docstrings the bundle leaves out (the source packages have theirs); not
-// :help, which is the help view
-const wantsDocs = (src) => usingBundle && /(?<![:\w])help\b/.test(src);
-
-function loadDocs() {
-  loading.docs ??= (async () => {
-    progress("Loading SymPy's documentation (first help only)…");
-    const response = await fetch(bundleURL(DOCS));
-    if (!response.ok) throw new Error(`couldn't download ${DOCS} (HTTP ${response.status})`);
-    pyodide.FS.writeFile(DOCS_PATH, new Uint8Array(await response.arrayBuffer()));
-    pyodide.runPython(`load_docs("${DOCS_PATH}")`);
-  })()
-    .catch((e) => {
-      delete loading.docs; // try again next time
-      throw e;
-    })
-    .finally(() => progress(null));
-  return loading.docs;
+  return plotting;
 }
 
 // imports in Python lines (import numpy) are fetched the same way
 async function loadPackagesFor(src) {
-  for (const name of extrasFor(src)) await loadExtra(name);
-  if (wantsDocs(src)) await loadDocs();
+  if (wantsPlotting(src)) await loadPlotting();
   if (/\bimport\b/.test(src)) {
     const findImports = pyodide.pyimport("pyodide.code").find_imports;
     // sympy and mpmath already come from the bundle; don't fetch their source packages too

@@ -2,18 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- under the notch and the home indicator (touch.css pads with the safe areas); on
+  <!-- under the notch and the home indicator (app.css pads with the safe areas); on
        Android the system keyboard shrinks the page instead of covering it -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <!-- the browser's bars in the calculator's graphite (touch.css's --body), and an
-       installed app's status bar over it (main pads for it) -->
   <meta name="theme-color" content="#2a2c30">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>SymPy Calc</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23c2410c'/><text x='32' y='46' text-anchor='middle' font-family='Georgia,serif' font-size='38' fill='white'>2π</text></svg>">
-  <!-- Add to Home Screen (iOS, Android): the app then runs on its own, without the
-       browser around it. iOS won't take the SVG favicon, hence icon-*.png
-       (tools/make_icons.py); nothing is cached, so the first run still needs the network -->
+  <!-- Add to Home Screen (iOS, Android): runs on its own, without the browser around it.
+       iOS won't take the SVG favicon, hence icon-*.png (tools/make_icons.py) -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,181 +19,19 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <link rel="stylesheet" href="app.css">
-  <link rel="stylesheet" href="touch.css">
-  <script defer src="latex.js"></script>
   <script defer src="backend.js"></script>
-  <script defer src="graph.js"></script>
-  <script defer src="keypad.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
   <main>
-    <div id="tape" role="log" aria-live="polite"></div>
-    <div id="composer">
+    <div class="screen">
+      <div id="tape" role="log" aria-live="polite"></div>
+      <div id="loading" hidden><div class="bar"><div class="fill"></div></div><div class="label"></div></div>
       <div id="preview" aria-hidden="true"></div>
-      <div id="loading" hidden>
-        <div class="bar" role="progressbar" aria-label="Loading Python" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div>
-        <div class="label"></div>
-      </div>
-      <div id="prompt">
-        <span class="caret">›</span>
-        <input id="input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" autofocus aria-label="Expression">
-      </div>
+      <textarea id="input" rows="1" inputmode="none" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" autofocus aria-label="Expression"></textarea>
+      <div id="sheet" hidden></div>
     </div>
+    <div id="keypad"></div>
   </main>
-
-  <!-- the manual: the help view shows it a section at a time, each section's data-tab
-       its soft key (keypad.js) -->
-  <div id="help" hidden>
-    <p class="intro">SymPy Calc is <a href="https://docs.sympy.org/latest/" target="_blank" rel="noopener">SymPy</a> with a calculator's syntax on top: everything below is a shortcut, and anything SymPy or Python can do works as written. <kbd>shift</kbd> <kbd>menu</kbd> lists the common functions.</p>
-    <section data-tab="keypad">
-      <h2>The keypad</h2>
-      <dl class="keys">
-        <dt>soft keys</dt><dd>The top row of keys, a strip whose keys change with what you're doing (like a Touch Bar). They show a menu, what you can do with a selected result, or the names that start with what you're typing</dd>
-        <dt><kbd>nxt</kbd></dt><dd>The soft keys' next page, as on an HP 48G: dots on the strip mean there's more, and the status line says which page shows (<code>TRIG 1/2</code>). After the last page comes the first again; <kbd>shift</kbd> <kbd>nxt</kbd> (prev) goes back one. A swipe on them turns them too</dd>
-        <dt><kbd>menu</kbd> <kbd>trig</kbd></dt><dd><kbd>menu</kbd> lists the menus (calc, alg, num, matrix, stat; <kbd>menu</kbd> again or <kbd>nxt</kbd>: trig, vars, catalog, settings, help); from a menu inside another one (Greek, in chars), it goes back up to that one. <kbd>trig</kbd> has a key of its own (<kbd>shift</kbd> <kbd>trig</kbd>: the hyperbolic ones), and <kbd>shift</kbd> <kbd>=</kbd> the comparisons. A menu's key again turns its page, as <kbd>nxt</kbd> does. All of them come from <code>menus.json</code></dd>
-        <dt><kbd>S⇔D</kbd></dt><dd>A result exact or as a decimal (and in degrees, if it's an angle), as on a Casio: the last one, or the one selected with <kbd>▲</kbd>; press again for the next form. With a line typed, it evaluates it straight to a decimal (so does <kbd>shift</kbd> <kbd>enter</kbd>)</dd>
-        <dt><kbd>shift</kbd></dt><dd>Then a key: what's printed above it on the left (<code>√ ln eˣ [ ] : i (−) ∞ E</code>; <kbd>ans</kbd> on <kbd>S⇔D</kbd>, undo on <kbd>⌫</kbd>, your variables on <kbd>x</kbd>, the catalog on <kbd>menu</kbd>, prev on <kbd>nxt</kbd>, clearing the tape on <kbd>esc</kbd>, the chars menu on <kbd>alpha</kbd>). Holding a key does the same, and so does shift-clicking it with a mouse</dd>
-        <dt><kbd>alpha</kbd></dt><dd>Then a key: its letter, on the right (a on <kbd>menu</kbd>, b on <kbd>nxt</kbd>, then down the rows to v; w y z on <kbd>0</kbd> <kbd>.</kbd> <kbd>S⇔D</kbd>; <kbd>x</kbd> has its own key), a capital with <kbd>shift</kbd> too. Twice keeps typing letters until <kbd>alpha</kbd> again (A-LOCK); the arrows stay arrows, and <kbd>shift</kbd> <kbd>▲</kbd> <kbd>▼</kbd> turn the soft keys' pages. Option-click types one with a mouse</dd>
-        <dt><kbd>shift</kbd> <kbd>alpha</kbd></dt><dd>The chars menu: a space, <code>_</code> (for names like <code>x_1</code>), <code>$</code>, <code>;</code>, quotes; on its next pages <code>! % { } | &amp; ~ @</code>, Greek letters (θ φ α ω λ…, which SymPy shows as Greek) and <kbd>abc</kbd>, the phone's own keyboard (<kbd>123</kbd> puts it away)</dd>
-        <dt><kbd>shift</kbd> <kbd>enter</kbd></dt><dd>Evaluate, showing the result as a decimal; on an empty line, the last result as a decimal (or exact again)</dd>
-        <dt><kbd>▲</kbd> <kbd>▼</kbd></dt><dd>Earlier entries. Then <kbd>S⇔D</kbd> shows a result exact, as a decimal or in degrees, <kbd>enter</kbd> inserts it (or tap it; tap again to let go), <kbd>⌫</kbd> deletes it</dd>
-        <dt>select, copy</dt><dd>On an entry, the <em>select</em> soft key starts a selection there: <kbd>▲</kbd> <kbd>▼</kbd> (or a tap) take in more, then <em>copy</em> copies it as text (<code>sqrt(8)</code> and <code>= 2*sqrt(2)</code>), <em>LaTeX</em> as LaTeX, <em>delete</em> deletes those entries. <kbd>esc</kbd> goes back to one</dd>
-        <dt><kbd>esc</kbd> <kbd>⌫</kbd></dt><dd>Back out one step (alpha, then a view, a selection, then the line); delete before the cursor. <kbd>shift</kbd> <kbd>esc</kbd> clears the whole tape, and <kbd>shift</kbd> <kbd>⌫</kbd> brings it back</dd>
-        <dt>catalog</dt><dd>All the functions (<kbd>shift</kbd> <kbd>menu</kbd>; after a name half typed, it opens there). <kbd>▲</kbd> <kbd>▼</kbd> move, the soft keys pick a group (<kbd>nxt</kbd> for more), <kbd>enter</kbd> inserts, <kbd>▶</kbd> opens the function's help, where the soft keys go to related ones and <kbd>◀</kbd> comes back. It opens with the letters on (A-LOCK): type a few to jump to a name (<kbd>nxt</kbd> still turns the groups' pages, so b is <kbd>shift</kbd> <kbd>nxt</kbd> there)</dd>
-        <dt>settings, vars, help</dt><dd>Take over the screen too: <kbd>▲</kbd> <kbd>▼</kbd> move, <kbd>◀</kbd> <kbd>▶</kbd> change a setting or help's section, <kbd>enter</kbd> picks, <kbd>esc</kbd> goes back. A keyboard's arrows, <kbd>⏎</kbd>, <kbd>Esc</kbd> and <kbd>⌫</kbd> do the same</dd>
-        <dt>settings</dt><dd>Input, Entry, Haptics, and at the bottom the version you're running, and whether it's the latest. <em>Reload</em> loads the latest, past every cache (the tape and your variables stay)</dd>
-        <dt>haptics</dt><dd>Each key ticks under your finger: a short vibration on Android; on an iPhone (iOS 18 or later, with System Haptics on in Settings → Sounds &amp; Haptics), a tap when you let go of the key. settings → Haptics turns it off</dd>
-        <dt>drag, pinch</dt><dd>On an <code>iplot</code> graph: pan, zoom</dd>
-        <dt>home screen</dt><dd>Share → Add to Home Screen on iOS (Install on Android) keeps it a tap away and runs it without the browser around it. It still loads Python from the network the first time</dd>
-      </dl>
-    </section>
-    <section data-tab="rpn">
-      <h2>RPN</h2>
-      <p><kbd>menu</kbd> <kbd>nxt</kbd> settings → Entry → RPN: the tape becomes a stack, as on an HP, level 1 at the bottom. <kbd>enter</kbd> pushes the line; an operator or a function takes its values from the stack and puts the result back.</p>
-      <dl class="keys">
-        <dt>3 <kbd>enter</kbd> 4 <kbd>+</kbd></dt><dd>A number or a name on the line is pushed first: <code>3 enter 4 +</code> is 7, <code>x sin</code> is sin(x)</dd>
-        <dt>8 <kbd>enter</kbd> 2 <kbd>÷</kbd></dt><dd>The deeper level comes first: 4. So for every function with more than one argument: <code>binomial</code>, <code>atan2</code>, <code>subs</code> (level 1 for x in level 2)</dd>
-        <dt>(x+1)^2 <kbd>enter</kbd></dt><dd>A formula on the line: start it with a bracket, then the keys type as usual</dd>
-        <dt><kbd>enter</kbd> <kbd>⌫</kbd> <kbd>▶</kbd></dt><dd>On an empty line: copy level 1 (dup); drop it; swap levels 1 and 2 (x⇄y, also <kbd>shift</kbd> <kbd>S⇔D</kbd>)</dd>
-        <dt><kbd>S⇔D</kbd></dt><dd>Level 1 (or the selected level) exact or as a decimal; with a number or a formula typed, pushes it as a decimal</dd>
-        <dt><kbd>shift</kbd> <kbd>−</kbd></dt><dd>+/−: the sign of the number being typed, or of level 1</dd>
-        <dt><kbd>shift</kbd> <kbd>+</kbd></dt><dd>The stack menu: dup swap drop over rot unrot dup2 drop2 clear, and →list, which puts n levels in a list (<code>1 enter 2 enter 3 enter 3</code> →list, then <code>mean</code>)</dd>
-        <dt><kbd>▲</kbd> <kbd>▼</kbd></dt><dd>A level: <kbd>enter</kbd> copies it to level 1 (pick), <em>roll</em> moves it there, <em>edit</em> puts it on the line, <kbd>⌫</kbd> drops it</dd>
-        <dt>a = <kbd>enter</kbd></dt><dd>Stores level 1 in <code>a</code>; <code>a = 3</code> and <code>f(x) = x^2</code> work as ever</dd>
-        <dt><kbd>shift</kbd> <kbd>⌫</kbd></dt><dd>Undo, a step at a time</dd>
-      </dl>
-      <p class="note">An error shows above the stack, which stays as it was; a line that failed comes back to be put right. The stack is kept when you reload, and in algebraic entry the tape shows each step (<code>3 + 4</code> = 7).</p>
-    </section>
-    <section data-tab="typing">
-      <h2>Typing math</h2>
-      <dl>
-        <dt>2x &nbsp; sin x &nbsp; x^2 &nbsp; 5!</dt><dd>Multiplication and function calls can be implied; <code>^</code> is a power</dd>
-        <dt>xy &nbsp; velocity</dt><dd>One name each. <code>x y</code> or <code>x*y</code> multiplies</dd>
-        <dt>e &nbsp; pi &nbsp; I &nbsp; oo</dt><dd>Constants: 2.718…, π, √−1, ∞</dd>
-        <dt>x &nbsp; velocity</dt><dd>A name that isn't defined is a symbol; <code>k m n</code> are integers, <code>f g h</code> functions</dd>
-        <dt>sin(30°)</dt><dd>Degrees</dd>
-        <dt>1E3 &nbsp; 6.02E23</dt><dd>A power of ten: <code>1E3</code> is 1000 exactly, <code>6.02E23</code> a decimal (<kbd>shift</kbd> <kbd>.</kbd> types the E)</dd>
-        <dt>ans &nbsp; $3</dt><dd>The last result (<kbd>shift</kbd> <kbd>S⇔D</kbd>); the result of entry 3. Typing <code>+ - * / ^</code> first continues from <code>ans</code> (<code>--</code> for a negative number)</dd>
-      </dl>
-    </section>
-    <section data-tab="assign">
-      <h2>Assignment and equations</h2>
-      <p>What's left of <code>=</code> decides what it means:</p>
-      <dl>
-        <dt>a = 3/7</dt><dd>A name: assign a variable (<code>a := 3/7</code> too)</dd>
-        <dt>a, b = 1, 2</dt><dd>Several names: assign each</dd>
-        <dt>f(x) = x^2 + 1</dt><dd>A name with arguments: define a function</dd>
-        <dt>A[0, 1] = 5</dt><dd>A name with an index: change part of a variable; earlier results keep their values</dd>
-        <dt>x^2 = 4</dt><dd>Anything else: an equation</dd>
-        <dt>solve(x^2 = 4, x)</dt><dd>Inside brackets, <code>=</code> is an equation too…</dd>
-        <dt>solve(x^2 - 4, x, dict=True)</dt><dd>…except after a bare name, which is a keyword argument</dd>
-        <dt>x == 2</dt><dd>Asks whether both sides are the same expression: True or False</dd>
-      </dl>
-      <p class="note">Variables and functions defined this way are kept when you reload; Python definitions (<code>def</code>) are not. <code>:vars</code> lists them.</p>
-    </section>
-    <section data-tab="matrix">
-      <h2>Matrices and vectors</h2>
-      <dl>
-        <dt>M[1, 2, 3]</dt><dd>A matrix with one row</dd>
-        <dt>A = M[[1, 2], [3, 4]]</dt><dd>A matrix from its rows</dd>
-        <dt>v = V[1, 2]</dt><dd>A column vector</dd>
-        <dt>A^-1 &nbsp; A*A &nbsp; A*v &nbsp; 2v</dt><dd>Inverse, products, scaling</dd>
-        <dt>det(A) &nbsp; A.T &nbsp; A.eigenvals()</dt><dd>Any SymPy matrix function or method</dd>
-        <dt>v.dot(w) &nbsp; v.cross(w)</dt><dd>Products of two vectors</dd>
-        <dt>A[0, 1] &nbsp; A[1, :] &nbsp; A[:, 0]</dt><dd>An element, a row, a column (counting from 0)</dd>
-        <dt>A[0, 1] = 5 &nbsp; A[1, :] = M[7, 8]</dt><dd>Change an element or a row; earlier results keep their values</dd>
-      </dl>
-      <p class="note"><code>[1, 2, 3]</code> is a Python list: <code>2*[1, 2]</code> is <code>[1, 2, 1, 2]</code>. <code>M</code> and <code>V</code> are names like any other: <code>M = 3</code> replaces them until you forget it in <code>:vars</code>.</p>
-    </section>
-    <section data-tab="graphs">
-      <h2>Graphs</h2>
-      <dl>
-        <dt>iplot(sin(x)/x)</dt><dd>An interactive graph (of several functions: <code>iplot(f, g, (x, 0, 2pi))</code>). A range takes brackets too: <code>iplot(x, [x, -10, 10])</code></dd>
-        <dt>drag &nbsp; pinch &nbsp; double-click</dt><dd>Pan (or swipe sideways); zoom; back to the start. Shift+drag zooms into a range</dd>
-        <dt><kbd>↑</kbd> then <kbd>←</kbd> <kbd>→</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>With the graph selected: pan, zoom, back to the start</dd>
-        <dt>plot(sin(x), (x, -5, 5))</dt><dd>A picture (matplotlib), with all of its options; also <code>plot_parametric</code>, <code>plot_implicit</code></dd>
-        <dt>plt.plot(xs, ys)</dt><dd>Data rather than expressions: <code>plt</code> is matplotlib's pyplot, ready to use (<code>plt.scatter</code>, <code>plt.bar</code>, <code>plt.hist</code>…)</dd>
-      </dl>
-    </section>
-    <section data-tab="prob">
-      <h2>Probability</h2>
-      <dl>
-        <dt>X = Poisson("X", 4)</dt><dd>A random variable (the stat menu's second page): also <code>Binomial("X", n, p)</code>, <code>Normal("X", μ, σ)</code>, <code>Geometric</code>, <code>Exponential</code>, <code>Uniform</code>, <code>Bernoulli</code></dd>
-        <dt>pdf(X, 1) &nbsp; cdf(X, 2)</dt><dd>P(X = 1) (the density, for a continuous X) and P(X ≤ 2)</dd>
-        <dt>P(X > 2) &nbsp; P(X > 2, X > 1)</dt><dd>The probability of a condition; given another</dd>
-        <dt>mean(X) &nbsp; variance(X) &nbsp; stdev(X)</dt><dd>E(X), V(X) and the standard deviation (<code>E</code> is Euler's number)</dd>
-      </dl>
-      <p class="note">Normal takes the standard deviation, not the variance. <code>density(X)(1)</code> as in SymPy's documentation reads as a product here, as <code>(a)(b)</code> does: use <code>pdf(X, 1)</code>.</p>
-    </section>
-    <section data-tab="sympy">
-      <h2>All of SymPy</h2>
-      <dl>
-        <dt>Sum(1/n^2, (n, 1, oo))</dt><dd>Some objects stay unevaluated…</dd>
-        <dt>ans.doit() &nbsp; ans.evalf()</dt><dd>…until you ask: exactly (π²/6) or as a number</dd>
-        <dt>pi.evalf(50)</dt><dd>Any number of digits</dd>
-        <dt>(x^2 + 1).subs(x, 3)</dt><dd>Methods work as in SymPy</dd>
-        <dt>a = symbols("a", positive=True)</dt><dd>Symbols with assumptions: then <code>sqrt(a^2)</code> is <code>a</code></dd>
-        <dt>series(sin x, x, 0, 6) &nbsp; isprime(97)</dt><dd>And every other SymPy function</dd>
-        <dt>help(factor)</dt><dd>SymPy's own documentation of one (the first <code>help</code> fetches it, ~1.7 MB)</dd>
-      </dl>
-    </section>
-    <section data-tab="python">
-      <h2>Python</h2>
-      <p>Underneath, this is Python with SymPy, running in your browser. A line that starts with <code>def</code>, <code>for</code>, <code>import</code>… or isn't calculator syntax runs as Python, where <code>=</code> is Python's assignment. One line at a time: separate statements with <code>;</code>.</p>
-      <dl>
-        <dt>def g(x): y = x + 1; return 2*y</dt><dd>A Python function</dd>
-        <dt>for i in range(3): print(i)</dt><dd>Loops; printed output shows on the tape</dd>
-        <dt>import math</dt><dd>Imports</dd>
-        <dt>def sq(n): return n**2</dt><dd><strong>Python lines are plain Python:</strong> <code>**</code> is a power and <code>^</code> is XOR, and nothing is implied (<code>2*x</code>, not <code>2x</code>)</dd>
-      </dl>
-    </section>
-    <section data-tab="keyboard">
-      <h2>With a keyboard</h2>
-      <p>A computer's keyboard types into the line, and works the views as the keypad does.</p>
-      <dl class="keys">
-        <dt><kbd>⏎</kbd></dt><dd>Evaluate; on an empty line, repeat the last one</dd>
-        <dt><kbd>⇧⏎</kbd></dt><dd>Evaluate, showing the result as a decimal; on an empty line, the last result as a decimal (or exact again)</dd>
-        <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Earlier entries, then: <kbd>⏎</kbd> insert, <kbd>f</kbd> exact/float, <kbd>d</kbd> degrees, <kbd>⌫</kbd> delete</dd>
-        <dt><kbd>⇧</kbd><kbd>↑</kbd> <kbd>⇧</kbd><kbd>↓</kbd></dt><dd>Select several (or Shift+click); then <kbd>↑</kbd> <kbd>↓</kbd> take in more, <kbd>Esc</kbd> goes back to one</dd>
-        <dt><kbd>c</kbd> &nbsp; <kbd>⇧C</kbd></dt><dd>Copy what's selected as text (<code>sqrt(8)</code> and <code>= 2*sqrt(2)</code>), or as LaTeX</dd>
-        <dt><kbd>⌃Z</kbd></dt><dd>On an empty line: undo deleting an entry, forgetting a variable, or <code>:clear</code> (not <code>:reset</code>)</dd>
-        <dt><kbd>Tab</kbd></dt><dd>Complete a name</dd>
-        <dt><kbd>?</kbd></dt><dd>On an empty line: the function catalog</dd>
-        <dt><kbd>⌃M</kbd></dt><dd>Math input</dd>
-        <dt><kbd>⌃C</kbd></dt><dd>Stop a long computation; otherwise drop the line (it stays on the tape, marked <code>KeyboardInterrupt</code>)</dd>
-        <dt><kbd>⌃L</kbd></dt><dd>Clear the tape, as <code>:clear</code> does (<kbd>⌃Z</kbd> brings it back)</dd>
-        <dt>RPN</dt><dd>On an empty line <kbd>⏎</kbd> copies level 1, <kbd>⌫</kbd> drops it and <kbd>→</kbd> swaps levels 1 and 2; <kbd>+ - * / ^</kbd> act on the stack after a number or a name</dd>
-      </dl>
-      <h3>Commands</h3>
-      <dl>
-        <dt>:help</dt><dd>This</dd>
-        <dt>:catalog</dt><dd>The functions, with examples (<kbd>shift</kbd> <kbd>menu</kbd>)</dd>
-        <dt>:vars</dt><dd>What you've defined; <kbd>⌫</kbd> forgets one</dd>
-        <dt>:clear</dt><dd>Empty the tape (in RPN, the stack); variables are kept</dd>
-        <dt>:reset</dt><dd>Empty the tape and forget everything</dd>
-      </dl>
-    </section>
-  </div>
 </body>
 </html>

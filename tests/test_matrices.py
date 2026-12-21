@@ -57,12 +57,10 @@ def test_changing_part_of_a_matrix():
     assert text(s, "$2", 7) == "M[[1, 5], [3, 4]]"
 
 
-def test_m_and_v_can_be_redefined_and_come_back():
+def test_m_and_v_can_be_redefined():
     s = Session()
     text(s, "M = 3")
     assert text(s, "M + 1") == "4"
-    s.forget("M")
-    assert text(s, "M[1, 2]") == "M[1, 2]"
 
 
 def test_preview():
