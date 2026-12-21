@@ -1,35 +1,32 @@
+"""Generate the home screen PNGs from the three-stripe logo in index.html.
+
+Run `uv run python tools/make_icons.py` and commit the PNGs with the site.
 """
-The app icons: the favicon's 2π on orange, as the PNGs a home-screen app needs.
+from pathlib import Path
 
-iOS won't take an SVG for apple-touch-icon and Android wants a maskable one, so these
-are flat squares with the glyph well inside the mask's safe circle. Run it when the
-icon changes; the PNGs are committed (the site has no build step):
+from PIL import Image, ImageDraw
 
-    uv run python tools/make_icons.py
-"""
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-
-matplotlib.rcParams["mathtext.fontset"] = "dejavuserif"  # a π that reads as one
-
-ROOT = __file__.rsplit("/", 2)[0]
-ORANGE = "#c2410c"
-SIZES = (180, 192, 512)  # apple-touch-icon, and the manifest's two
+ROOT = Path(__file__).resolve().parents[1]
+BACKGROUND = "#222629"
+STRIPES = ("#ed873d", "#53ae99", "#b6dfcf")
 
 
-def draw(size):
-    figure = plt.figure(figsize=(size / 100, size / 100), dpi=100, facecolor=ORANGE)
-    figure.text(
-        0.5, 0.5, r"$2\pi$", ha="center", va="center", color="white", fontsize=size * 0.42,
-    )
-    path = f"{ROOT}/icon-{size}.png"
-    figure.savefig(path, dpi=100, facecolor=ORANGE)
-    plt.close(figure)
-    return path
+def draw(size, view):
+    # The logo spans 34 by 20 units. Leave room for the circular mask on manifest icons.
+    scale = 8
+    side = size * scale
+    image = Image.new("RGB", (side, side), BACKGROUND)
+    canvas = ImageDraw.Draw(image)
+    for i, color in enumerate(STRIPES):
+        points = [(0, 20), (9, 0), (16, 0), (7, 20)]
+        canvas.polygon([
+            (side * (0.5 + (x + 9 * i - 17) / view), side * (0.5 + (y - 10) / view))
+            for x, y in points
+        ], fill=color)
+    image.resize((size, size), Image.Resampling.LANCZOS).save(ROOT / f"icon-{size}.png")
 
 
 if __name__ == "__main__":
-    for size in SIZES:
-        print(draw(size))
+    draw(180, 46)
+    for size in (192, 512):
+        draw(size, 50)
