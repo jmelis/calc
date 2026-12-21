@@ -77,7 +77,7 @@ num:
     divisors: { type: "divisors(|)", about: "All divisors" }
     prime: { type: "prime(|)", about: "The n-th prime" }
 complex:
-  i: { type: "I", about: "The imaginary unit" }
+  i: { type: "i", about: "The imaginary unit (I too)" }
   re: { type: "re(|)", about: "Real part" }
   im: { type: "im(|)", about: "Imaginary part" }
   abs: { type: "abs(|)", about: "Modulus" }

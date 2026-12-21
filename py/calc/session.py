@@ -24,6 +24,7 @@ from tokenize import TokenError
 from sympy import Basic, Eq, Float, Function, Integer, Lambda, NumberSymbol, Rational, Symbol, sstr
 from sympy.matrices import MatrixBase
 from sympy.printing.latex import LatexPrinter
+from sympy.printing.str import StrPrinter
 
 from . import stats
 from .matrices import MAKERS, matrix_text
@@ -65,6 +66,7 @@ x, y, z, t = symbols('x y z t')
 k, m, n = symbols('k m n', integer=True)
 f, g, h = symbols('f g h', cls=Function)
 e = E
+i = I
 """
 
 
@@ -407,6 +409,13 @@ def _items(value, **settings):
     return {"open": brackets[0], "close": brackets[1], "items": items}
 
 
+class _StrPrinter(StrPrinter):
+    """sympy's text, with the imaginary unit as i: as typed, and as the result shows it."""
+
+    def _print_ImaginaryUnit(self, expr):
+        return "i"
+
+
 def _text(value, **settings):
     """Single-line source for a value, so picking it can paste it back into the input."""
     if isinstance(value, MatrixBase):
@@ -420,7 +429,7 @@ def _text(value, **settings):
         return "{" + ", ".join(f"{_text(k, **settings)}: {_text(v, **settings)}" for k, v in value.items()) + "}"
     if isinstance(value, (set, frozenset)):
         return "{" + ", ".join(_text(v, **settings) for v in value) + "}" if value else "set()"
-    return sstr(value, **settings)
+    return _StrPrinter(settings).doprint(value)
 
 
 def strip_math_delimiters(s):

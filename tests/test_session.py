@@ -83,6 +83,16 @@ def test_names_print_upright_and_read_back():
     assert result["latex"] == r"\mathrm{velocity}^{2} + \mathrm{x2}"
 
 
+def test_i_is_the_imaginary_unit():
+    """Typed i is the imaginary unit, as e is Euler's number: a symbol i would print the same."""
+    s = Session()
+    assert run(s, "i^2")["result"]["text"] == "-1"
+    result = run(s, "expand((1 + 2i)(3 - i))")["result"]
+    assert result["latex"] == "5 + 5 i" and result["text"] == "5 + 5*i"
+    assert run(s, "sqrt(-4)")["result"]["text"] == "2*i"
+    assert run(s, "solve(x^2 + 1, x)")["result"]["text"] == "[-i, i]"
+
+
 def test_class_results():
     assert run(Session(), "type(100)")["result"]["plain"] == "<class 'sympy.core.numbers.Integer'>"
 

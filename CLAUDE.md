@@ -183,7 +183,7 @@ database, then reload.
 | `ans`, `$3` | Last result; result of entry 3. A leading `+ * / ^ -` continues from `ans` |
 | `sin(30°)` | Degrees |
 | `1E3`, `6.02E23` | A power of ten: exact without a decimal point (`1E3` is 1000) |
-| `e`, `I`, `pi`, `oo` | Constants (`e` is `E`) |
+| `e`, `i`, `pi`, `oo` | Constants (`e` is `E`, `i` is `I`, and results print it as `i`; a loop or a sum over `i` needs another name) |
 | `M[1, 2]`, `M[[1, 2], [3, 4]]`, `V[1, 2]` | A matrix row, a matrix from rows, a column vector |
 | `A[0, 1] = 5`, `v[0] = 9` | Change part of a defined value |
 | `:clear`, `:reset` | Empty the tape; also forget all variables |
