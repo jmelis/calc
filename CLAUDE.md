@@ -44,7 +44,7 @@ index.html ─ app.js ──messages──▶ backend.js ──postMessage──
 
 | File | Role |
 | --- | --- |
-| `app.js` | The whole UI: the tape, the input (a `<textarea>` that wraps and grows), the preview, the keypad (`TABS`, `PAGES`), the function list (`openSheet`), keyboard handling |
+| `app.js` | The whole UI: the tape, the input (a `<textarea>` that wraps and grows), the preview, the keypad (`KEYS`), the function list (`openSheet`), keyboard handling |
 | `app.css` | Its look: graphite keys and an LCD, a 480px column on a big screen |
 | `backend.js` | Plays the part a server would: keeps the tape, saves it and the pickled variables in IndexedDB, runs and restarts the worker, defers previews while computing |
 | `worker.js` | Module worker: loads Pyodide and SymPy (with a byte-counted download for the progress bar), writes `py/calc/*.py` into Pyodide's filesystem, loads matplotlib on the first `plot` (or as soon as one is typed) |
@@ -72,13 +72,12 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   decimal value under it when it says something new), the preview of the line being typed
   (skipped for plain arithmetic, which typesets as typed), the input. A tap on anything in the
   tape inserts it (in brackets after other text).
-- **The keypad**: three pages, picked by tabs above them, with ◀ ▶ beside the tabs and ⌫ ⏎ in
-  the same places on every page: `123` (digits, operators, `x`, `π`, `=`, C to clear the line),
-  `f(x)` (the common functions as keys, a tap inserts with the caret inside the brackets, around
-  a selection; `all…` opens the function list, grouped, with examples) and `abc` (letters, ⇧ for
-  one capital, digits). The phone's own keyboard is never used: the input is
-  `inputmode="none"`. Keys act as they're pressed (⌫ and the arrows repeat while held) and never
-  take the focus from the input. A new key goes in `PAGES`; anything else, in `catalog.py`.
+- **The keypad**: digits and operators, `f(x)` (the function list, grouped, a tap inserts with
+  the caret inside the brackets), `abc` (the phone's own keyboard; the input is otherwise
+  `inputmode="none"`, and while typing the keypad hides), ◀ ▶ ⌫ (repeat when held), C (clear the
+  line), ⏎. Keys act on release (iOS raises its keyboard only for a focus inside a tap) and never
+  take the focus from the input. `main` follows `visualViewport`, since iOS covers the page with
+  its keyboard instead of resizing it.
 - **Keyboard**: ⏎ evaluates (on an empty line: repeats the last entry), ↑ ↓ walk back through
   what was typed (while the line is empty or one of those), Esc clears the line, Ctrl+C stops a
   computation, `?` on an empty line opens the function list. An operator first continues from
@@ -148,8 +147,8 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
 ## Testing in a browser
 
 `tests/ui.mjs` (run by `test_ui.py`) drives the page on an emulated iPhone with Playwright: taps
-on keys (`key(label)`), the three pages, typing, the function list, a reload. How it feels under
-a finger can only be checked on a phone. The tape and variables live in that origin's
+on keys (`key(label)`), typing, the function list, a reload. Emulation has no system keyboard, so
+`abc` can only really be checked on a phone. The tape and variables live in that origin's
 IndexedDB, so testing on the same host and port as the user's own session changes *their* tape:
 use a different port. To start clean, call `backend.stopWorker()` and delete the `calc`
 database, then reload.

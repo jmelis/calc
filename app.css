@@ -31,7 +31,8 @@
 
 * { box-sizing: border-box; }
 
-/* the page doesn't scroll or bounce */
+/* the page doesn't scroll or bounce; main follows the visual viewport (app.js's
+   fitViewport), so the input stays above iOS's keyboard */
 html, body { height: 100%; margin: 0; }
 body {
   position: fixed;
@@ -45,8 +46,8 @@ main {
   position: fixed;
   left: 0;
   right: 0;
-  top: 0;
-  height: 100dvh;
+  top: var(--app-top, 0px);
+  height: var(--app-height, 100dvh);
   max-width: 480px;
   margin: 0 auto;
   display: flex;
@@ -212,20 +213,17 @@ main {
 #sheet .example { display: inline-block; margin-top: 3px; padding: 0 4px; border-radius: 3px; background: var(--shade); font-family: var(--mono); font-size: 12px; }
 #sheet .keys { margin: 16px 6px 0; font-size: 12px; color: var(--ink-soft); }
 
-/* --- the keypad: tabs for its pages (and ◀ ▶), then the page ----------------------------- */
+/* --- the keypad --------------------------------------------------------------------------- */
 
 #keypad {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: var(--key-h);
   gap: var(--gap);
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
-#keypad .tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--gap); }
-#keypad .page { display: grid; grid-template-rows: repeat(5, var(--key-h)); gap: var(--gap); }
-#keypad .page-abc { column-gap: 5px; }
-
 .key {
   min-width: 0;
   padding: 0;
@@ -235,36 +233,22 @@ main {
   color: var(--key-text);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 0 rgba(0, 0, 0, 0.55);
   font: 21px var(--sans);
-  white-space: nowrap;
-  overflow: hidden;
   touch-action: none;
 }
-.key.tab { height: 36px; background: var(--bezel); color: var(--key-text); font-size: 16px; }
 .key.fn { background: var(--fn); font-size: 17px; }
-.key.word { font-size: 16px; }
 .key.digit { background: var(--digit); color: var(--digit-text); font-size: 23px; }
 .key.op { background: var(--op); font-size: 25px; }
 .key.var { font: italic 23px Georgia, "Times New Roman", serif; }
-.key.letter { background: var(--digit); color: var(--digit-text); font-size: 19px; }
-.page-abc .key.fn { font-size: 15px; }
-.page-abc .key.digit { font-size: 19px; }
 .key.enter { background: var(--enter); font-size: 23px; }
 .key.on { background: var(--digit); color: var(--digit-text); }
 .key.down { box-shadow: inset 0 0 0 100px var(--press); }
-.key.letter.down, .key.digit.down { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.12); }
 
-/* a narrow phone: smaller words */
-@media (max-width: 350px) {
-  :root { --gap: 6px; }
-  .key.word { font-size: 14px; }
-  .key.letter { font-size: 17px; }
-}
+/* typing on the phone's keyboard (abc): it takes the keypad's place */
+html.typing #keypad { display: none; }
 
 /* a phone on its side: the screen beside the keypad */
 @media (orientation: landscape) and (max-height: 500px) {
   main { max-width: none; flex-direction: row; }
   .screen { flex: 1; }
-  #keypad { flex: 1; }
-  #keypad .page { flex: 1; grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 5px; }
-  .key.tab { height: 30px; }
+  #keypad { flex: 1; grid-auto-rows: minmax(0, 1fr); gap: 5px; }
 }
