@@ -1,34 +1,45 @@
-"""menus.js, the menu key's tree: well formed, and everything it types is there to call."""
+"""menus.yaml, the menu key's tree: well formed, read the way app.js reads it, and
+everything it types is there to call."""
 import builtins
-import json
 import re
 from pathlib import Path
+
+import yaml
 
 from calc.session import Session
 
 ROOT = Path(__file__).resolve().parent.parent
-MENU = json.loads((ROOT / "menus.js").read_text().split("\nconst MENU =", 1)[1].strip().removesuffix(";"))
+MENU = yaml.safe_load((ROOT / "menus.yaml").read_text())
+
+
+def is_item(value):
+    return isinstance(value, str) or (isinstance(value, dict) and "type" in value)
 
 
 def items(menu, path=()):
-    for entry in menu:
-        if isinstance(entry[1], list):
-            assert len(entry) == 2, entry
-            yield from items(entry[1], (*path, entry[0]))
+    for label, value in menu.items():
+        if is_item(value):
+            yield (*path, label), value if isinstance(value, str) else value["type"]
         else:
-            yield (*path, entry[0]), entry
+            yield from items(value, (*path, label))
 
 
 def test_menus_are_well_formed():
+    """Labels and what they type are strings (YAML reads some words as numbers or booleans),
+    and no label is all digits (a JavaScript object would put it first)."""
+
     def check(menu):
-        labels = [entry[0] for entry in menu]
-        assert len(labels) == len(set(labels)), labels
-        for entry in menu:
-            if isinstance(entry[1], list):
-                check(entry[1])
+        assert isinstance(menu, dict) and menu, menu
+        for label, value in menu.items():
+            assert isinstance(label, str) and not label.isdigit(), label
+            if isinstance(value, str):
+                assert value.count("|") <= 1, (label, value)
+            elif is_item(value):
+                assert set(value) <= {"type", "about"}, (label, value)
+                assert all(isinstance(part, str) for part in value.values()), (label, value)
+                assert value["type"].count("|") <= 1, (label, value)
             else:
-                assert len(entry) == 3 and all(isinstance(part, str) and part for part in entry), entry
-                assert entry[1].count("|") <= 1, entry
+                check(value)
 
     check(MENU)
 
@@ -39,7 +50,7 @@ def test_the_top_menu_is_numbered():
 
 def test_what_menus_type_exists():
     ns = Session().ns
-    for path, (_, template, _) in items(MENU):
+    for path, template in items(MENU):
         for name in re.findall(r"(?<![\w.$\"])([A-Za-z_]\w*)\(", template):
             assert name in ns or hasattr(builtins, name), (path, name)
         if method := re.match(r"\.(\w+)", template):

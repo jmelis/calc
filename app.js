@@ -1,5 +1,5 @@
 // The calculator's page: a tape of entries over the input, the keypad under them, and the
-// menus (menus.js) over the screen. Python runs in a worker (backend.js, worker.js): this
+// menus (menus.yaml) over the screen. Python runs in a worker (backend.js, worker.js): this
 // sends what's typed and shows what comes back.
 //
 // ▲ ▼ ⏎ esc go to whatever is in front: an open menu, else the tape (▲ selects its cells,
@@ -269,7 +269,39 @@ function onPreview({ seq, latex }) {
 //
 // A list over the screen, one line an item, the one ▲ ▼ are on highlighted: ⏎ (or ▶) picks it,
 // and the first nine also by their digit. An item types its template; a submenu opens in its
-// place, and esc (or ◀) goes back up. menu shows MENU (menus.js); vars what's defined.
+// place, and esc (or ◀) goes back up. menu shows menus.yaml; vars what's defined. An item is
+// [label, template, what it is], a submenu [label, [items]].
+
+let MENU = null; // menus.yaml, once read
+
+// The deploy stamps index.html's scripts with the commit (app.js?v=…); menus.yaml gets the
+// same, so an edit reaches the next reload
+const STAMP = new URL(document.currentScript.src).search;
+
+async function loadMenus() {
+  try {
+    const response = await fetch(`menus.yaml${STAMP}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    MENU = menuItems(jsyaml.load(await response.text()));
+  } catch (e) {
+    MENU = e; // the menu key shows where an edit went wrong
+  }
+}
+
+// YAML's maps, in the file's order: a string is an item's template, {type, about} an item, and
+// any other map a submenu
+function menuItems(map, path = "") {
+  return Object.entries(map).map(([label, value]) => {
+    const where = `${path}${label}`;
+    if (typeof value === "string") return [label, value, ""];
+    if (!value || typeof value !== "object") throw new Error(`${where}: what it types, in quotes, or a submenu`);
+    if (!("type" in value)) return [label, menuItems(value, `${where} › `)];
+    const { type, about = "", ...rest } = value;
+    // unquoted, a comma in diff(|, x) splits it in two
+    if (typeof type !== "string" || typeof about !== "string" || Object.keys(rest).length) throw new Error(`${where}: put type and about in quotes`);
+    return [label, type, about];
+  });
+}
 
 function varsMenu() {
   const defined = state.names.defined.map((name) => {
@@ -282,7 +314,8 @@ function varsMenu() {
 function openMenu(label) {
   if (state.menu?.[0].label === label) return closeMenu(); // its key again
   select(null);
-  state.menu = [{ label, items: label === "vars" ? varsMenu() : MENU, index: 0 }];
+  const items = label === "vars" ? varsMenu() : MENU instanceof Error ? [] : (MENU ?? [["loading…", "", ""]]);
+  state.menu = [{ label, items, index: 0 }];
   renderMenu();
 }
 
@@ -300,6 +333,7 @@ function menuBack() {
 
 function menuMove(delta) {
   const level = state.menu.at(-1);
+  if (!level.items.length) return;
   level.index = (level.index + delta + level.items.length) % level.items.length;
   renderMenu();
 }
@@ -330,6 +364,7 @@ function renderMenu() {
     list.append(row);
   });
   const title = el("div", "title", state.menu.map((m) => m.label).join(" › "));
+  if (state.menu[0].label === "menu" && MENU instanceof Error) list.append(el("pre", "error", `menus.yaml is broken: ${MENU.message}`));
   menuEl.replaceChildren(title, list);
   menuEl.hidden = false;
   list.children[level.index]?.scrollIntoView({ block: "nearest" });
@@ -571,4 +606,5 @@ function onMessage(msg) {
 }
 
 renderKeypad();
+loadMenus();
 backend.start();

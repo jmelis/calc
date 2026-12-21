@@ -8,7 +8,12 @@ dependencies = []
 # Only for running the tests natively. The browser gets its packages from Pyodide,
 # so sympy is pinned to the version Pyodide ships (see PYODIDE_VERSION in worker.js).
 [dependency-groups]
-dev = ["sympy==1.14.0", "matplotlib", "pytest"]
+dev = [
+    "sympy==1.14.0",
+    "matplotlib",
+    "pytest",
+    "pyyaml>=6.0.5",
+]
 
 [tool.uv]
 package = false

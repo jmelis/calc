@@ -16,12 +16,12 @@ removing code to adding it.
 make serve        # builds the bundle if needed, then serves http://127.0.0.1:8000 (file:// doesn't work)
 make test         # uv run pytest; test_ui.py also needs node with Playwright, test_bundle.py the bundles
 make bundle       # sympy-bytecode.zip, plot-bytecode.zip: precompiled for the browser (tools/build_bundle.py)
-uv sync           # dev env: sympy pinned to Pyodide's version, matplotlib, pytest
+uv sync           # dev env: sympy pinned to Pyodide's version, matplotlib, pytest, pyyaml
 ```
 
 Deployment is `.github/workflows/pages.yml`: every push to `main` builds the bundles and runs the
 tests, then publishes only the files the browser loads (`index.html`, `app.css`, `app.js`,
-`backend.js`, `worker.js`, `py/calc/*.py`, the bundles, `manifest.webmanifest`, `icon-*.png`).
+`backend.js`, `worker.js`, `menus.yaml`, `py/calc/*.py`, the bundles, `manifest.webmanifest`, `icon-*.png`).
 A new top-level file the page needs must be added to that workflow's copy step
 (`tests/test_site.py` fails until it is).
 
@@ -45,7 +45,7 @@ index.html ─ app.js ──messages──▶ backend.js ──postMessage──
 | File | Role |
 | --- | --- |
 | `app.js` | The whole UI: the tape and its selection, the input (a `<textarea>` that wraps and grows), the preview, the menus, the keypad (`KEYS`, `LETTERS`), keyboard handling (`navigate`: what ▲ ▼ ◀ ▶ ⏎ esc do) |
-| `menus.js` | What the menu key lists: a tree of items (`[label, template, description]`) and submenus, edited by hand; JSON after `const MENU =`, which `tests/test_menus.py` checks (every function it types exists) |
+| `menus.yaml` | What the menu key lists, in order, edited by hand: an item a line (`label: { type: "…", about: "…" }`), a nested map a submenu. app.js fetches it (stamped like the scripts) and reads it with js-yaml, showing what's wrong with a broken edit in the menu; `tests/test_menus.py` checks it (every function it types exists) |
 | `app.css` | Its look: graphite keys and an LCD, a 480px column on a big screen |
 | `backend.js` | Plays the part a server would: keeps the tape, saves it and the pickled variables in IndexedDB, runs and restarts the worker, defers previews while computing |
 | `worker.js` | Module worker: loads Pyodide and SymPy (with a byte-counted download for the progress bar), writes `py/calc/*.py` into Pyodide's filesystem, loads matplotlib on the first `plot` (or as soon as one is typed) |
@@ -83,12 +83,12 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   inside the brackets, around a selection. Keys act as they're pressed (⌫ and the arrows repeat
   while held) and never take the focus from the input, which is `inputmode="none"`: the
   phone's own keyboard never comes up.
-- **Menus** (`menu`: `menus.js`; `vars`: `ans` and what's defined) are lists over the screen,
+- **Menus** (`menu`: `menus.yaml`; `vars`: `ans` and what's defined) are lists over the screen,
   the current line in inverse video: ▲ ▼ move (round from the ends), ⏎ or ▶ picks, and the
   first nine also by their digit (menu 2 2 is factor); the rest are reached only by ▲ ▼. A
   submenu opens in its place (the title shows the path), esc or ◀ goes back up, and the menu's
   key again closes it. Any other key closes it and does what it does. A function worth finding
-  goes in `menus.js`, with a line saying what it is.
+  goes in `menus.yaml`, with a line saying what it is.
 - **Keyboard**: the same as the keys (`navigate`): ↑ ↓ the tape or a menu, ⏎ inserts the selected
   cell or evaluates (on an empty line: repeats the last entry), Esc closes a menu, lets go of
   the selection or clears the line, digits pick in a menu, Ctrl+C stops a computation. An
@@ -126,11 +126,11 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
 - **Git: no pull requests.** Commit and push straight to `main` (which deploys), whatever branch a
   session was told to develop on; don't open PRs for this project.
 - No build step, no framework, no npm dependencies: plain scripts loaded by `index.html`.
-  Third-party code comes from jsDelivr with exact versions: Pyodide in `worker.js`, KaTeX in
-  `index.html`.
+  Third-party code comes from jsDelivr with exact versions: Pyodide in `worker.js`, KaTeX and
+  js-yaml in `index.html`.
 - `py/calc/` stays plain Python with no browser dependencies; test it natively. Anything Pyodide-
   specific belongs in `worker.js`.
-- A function worth finding goes in `menus.js`; one used all the time may earn a key's shift.
+- A function worth finding goes in `menus.yaml`; one used all the time may earn a key's shift.
 
 ## Versions
 
