@@ -1,5 +1,5 @@
 // The calculator's page: a tape of entries over the input, a keypad under them, and the
-// function list (f(x)) over the screen. Python runs in a worker (backend.js, worker.js):
+// menus over the screen. Python runs in a worker (backend.js, worker.js):
 // this sends what's typed and shows what comes back.
 
 const tapeEl = document.getElementById("tape");
@@ -16,6 +16,7 @@ const state = {
   catalog: [], // the function list (py/calc/catalog.py)
   names: { variables: [], functions: [], defined: [] },
   back: -1, // ↑ ↓: how many inputs back the line is (-1: it isn't one of them)
+  menu: null, // the menu on the screen (a MENUS name, or all)
 };
 
 const backend = new Backend(onMessage);
@@ -108,7 +109,7 @@ function renderEntry(entry) {
 
 function renderTape() {
   tapeEl.replaceChildren(...state.entries.map(renderEntry));
-  if (!state.entries.length) tapeEl.append(el("p", "hint", "Type an expression and press ⏎. f(x) lists what you can type."));
+  if (!state.entries.length) tapeEl.append(el("p", "hint", "Type an expression and press ⏎. trig, calc, alg… list more functions, by number; all lists everything."));
   scrollToEnd(tapeEl);
 }
 
@@ -153,8 +154,8 @@ function insert(template) {
   let [before, after = ""] = template.split("|");
   if (before === "-" && input.value === "ans-") {
     input.value = ""; // a second - means a negative number: --5 types -5
-  } else if (!input.value && CONTINUE_OPS.includes(before)) {
-    before = `ans${before}`;
+  } else if (!input.value && /^([+*/^]|-$|\.[A-Za-z])/.test(before)) {
+    before = `ans${before}`; // on an empty line, an operator or a method (.subs) continues from ans
   }
   const { selectionStart: start, selectionEnd: end } = input;
   const selected = input.value.slice(start, end);
@@ -227,7 +228,7 @@ input.addEventListener("keydown", (e) => {
     send({ type: "interrupt" }); // nothing selected, so it isn't a copy
   } else if (e.key === "?" && !input.value) {
     e.preventDefault();
-    openSheet();
+    openAll();
   } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && plain && !e.shiftKey) {
     if (recall(e.key === "ArrowUp" ? 1 : -1)) e.preventDefault();
   } else if (plain && CONTINUE_OPS.includes(e.key) && (!input.value || input.value === "ans-")) {
@@ -240,8 +241,14 @@ input.addEventListener("input", () => {
   edited();
 });
 
-// typing anywhere lands in the input, and closes the function list (? opens it)
+// typing anywhere lands in the input; a digit picks from a menu, any other key closes it
+// (? opens the list of everything)
 document.addEventListener("keydown", (e) => {
+  if (MENUS[state.menu] && /^\d$/.test(e.key)) {
+    e.preventDefault();
+    pick(itemIndex(e.key));
+    return;
+  }
   if (!sheetEl.hidden && !["?", "Shift", "Control", "Alt", "Meta"].includes(e.key)) closeSheet();
   if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus();
 });
@@ -276,9 +283,49 @@ function onPreview({ seq, latex }) {
   } else previewEl.classList.add("stale"); // unfinished (1/100+): the last one, dimmed
 }
 
-// --- the function list (f(x)) ------------------------------------------------------------------
+// --- menus: numbered lists over the screen -------------------------------------------------------
+//
+// A menu key (trig, calc, …) lists more functions on the screen, numbered, as on a TI-84: a
+// digit (or a tap) inserts one. `all` lists everything there is (py/calc/catalog.py), with
+// examples. A menu's item: [label, what it types (| is the caret), the catalog entry its
+// description comes from, if not the label].
 
-function openSheet() {
+const MENUS = {
+  trig: [["asin", "asin(|)"], ["acos", "acos(|)"], ["atan", "atan(|)"], ["atan2", "atan2(|, )"], ["sinh", "sinh(|)"], ["cosh", "cosh(|)"], ["tanh", "tanh(|)"], ["°", "°"], ["deg", "deg(|)"], ["trigsimp", "trigsimp(|)"]],
+  calc: [["diff", "diff(|, x)"], ["integrate", "integrate(|, x)"], ["integrate a…b", "integrate(|, (x, 0, 1))", "integrate"], ["limit", "limit(|, x, 0)"], ["summation", "summation(|, (k, 1, n))"], ["product", "product(|, (k, 1, n))"], ["series", "series(|, x, 0, 6)"], ["dsolve", "dsolve(|, f(x))"], ["plot", "plot(|, (x, -5, 5))"]],
+  alg: [["solve", "solve(|, x)"], ["factor", "factor(|)"], ["expand", "expand(|)"], ["simplify", "simplify(|)"], ["subs", ".subs(x, |)"], ["apart", "apart(|)"], ["together", "together(|)"], ["cancel", "cancel(|)"], ["nsolve", "nsolve(|, x, 0)"], ["linsolve", "linsolve([|], [x, y])"]],
+  num: [["abs", "abs(|)", "Abs"], ["n!", "factorial(|)", "factorial"], ["exp", "exp(|)"], ["binomial", "binomial(|, )"], ["gcd", "gcd(|, )"], ["lcm", "lcm(|, )"], ["floor", "floor(|)"], ["ceiling", "ceiling(|)"], ["isprime", "isprime(|)"], ["factorint", "factorint(|)"]],
+  mat: [["M[…]", "M[|]"], ["V[…]", "V[|]"], ["det", "det(|)"], ["inverse", ".inv()", "inv"], ["transpose", ".T"], ["eye", "eye(|)"], ["dot", ".dot(|)"], ["cross", ".cross(|)"], ["eigenvals", ".eigenvals()"], ["rref", ".rref()"]],
+  stat: [["mean", "mean([|])"], ["median", "median([|])"], ["stdev", "stdev([|])"], ["variance", "variance([|])"], ["Normal", 'Normal("X", |, 1)'], ["Binomial", 'Binomial("X", |, 1/2)'], ["Poisson", 'Poisson("X", |)'], ["P", "P(|)"], ["pdf", "pdf(|, )"], ["cdf", "cdf(|, )"]],
+};
+
+// a key's digit as a menu's item: 1 is the first, 0 the tenth
+const itemIndex = (digit) => (digit === "0" ? 9 : Number(digit) - 1);
+
+function openMenu(name) {
+  if (state.menu === name) return closeSheet();
+  if (name === "all") return openAll();
+  const summary = (entry) => state.catalog.find((c) => c.name === entry)?.summary ?? "";
+  const list = el("div", "menu");
+  MENUS[name].forEach(([label, , from], i) => {
+    const row = el("button", "row");
+    row.type = "button";
+    row.append(el("span", "n", String((i + 1) % 10)), el("code", "name", label), el("span", "summary", summary(from ?? label)));
+    row.addEventListener("click", () => pick(i));
+    list.append(row);
+  });
+  showSheet(name, el("h3", "", name), list);
+}
+
+function pick(i) {
+  const item = MENUS[state.menu]?.[i];
+  if (!item) return;
+  closeSheet();
+  insert(item[1]);
+}
+
+// everything, grouped, with examples (all, or ? on an empty line)
+function openAll() {
   const defined = state.names.defined.map((name) => ({
     name,
     signature: "",
@@ -303,32 +350,34 @@ function openSheet() {
     if (entry.example && entry.example !== entry.name) row.append(el("code", "example", entry.example));
     row.addEventListener("click", () => {
       closeSheet();
-      // name( gets its closing bracket; .method( on an empty line applies to ans
-      let text = entry.insert.endsWith("(") ? `${entry.insert}|)` : entry.insert;
-      if (text.startsWith(".") && !input.value) text = `ans${text}`;
-      insert(text);
+      insert(entry.insert.endsWith("(") ? `${entry.insert}|)` : entry.insert); // name( gets its closing bracket
     });
     list.append(row);
   }
   if (!state.catalog.length) list.append(el("p", "hint", "Starting Python…"));
   const keys = el("p", "keys", "With a keyboard: ⏎ evaluate · ↑ ↓ earlier lines · Esc clear the line · Ctrl+C stop · ? this list");
-  sheetEl.replaceChildren(list, keys);
+  showSheet("all", list, keys);
+}
+
+function showSheet(menu, ...content) {
+  state.menu = menu;
+  sheetEl.replaceChildren(...content);
   sheetEl.hidden = false;
   sheetEl.scrollTop = 0;
-  keypadEl.querySelector(".key.sheet")?.classList.add("on");
+  for (const button of keypadEl.querySelectorAll(".key")) button.classList.toggle("on", keyOf.get(button).menu === menu);
 }
 
 function closeSheet() {
+  state.menu = null;
   sheetEl.hidden = true;
-  keypadEl.querySelector(".key.sheet")?.classList.remove("on");
+  keypadEl.querySelector(".key.on")?.classList.remove("on");
 }
-
-const toggleSheet = () => (sheetEl.hidden ? openSheet() : closeSheet());
 
 // --- the keypad -------------------------------------------------------------------------------
 //
-// A key types text (`type`, | where the caret goes) or does something (`run`). ⌫ and the
-// arrows repeat while held.
+// As on a scientific calculator, one layout with everything on it: small function keys over
+// the number pad. A key types text (`type`, | where the caret goes) or does something (`run`),
+// or opens a menu (`menu`). ⌫ and the arrows repeat while held.
 
 // abc: the phone's own keyboard, in place of the keypad until it's put away. The input
 // has inputmode="none" otherwise; iOS raises its keyboard only for a focus() made while
@@ -349,59 +398,48 @@ input.addEventListener("blur", () =>
   }, 50),
 );
 
-const KEYS = [
-  { label: "f(x)", run: toggleSheet, kind: "fn sheet" },
-  { label: "abc", run: systemKeyboard, kind: "fn" },
-  { label: "◀", run: () => moveCaret(-1), repeat: true, kind: "fn" },
-  { label: "▶", run: () => moveCaret(1), repeat: true, kind: "fn" },
-  { label: "⌫", run: backspace, repeat: true, kind: "fn" },
+const menu = (name) => ({ label: name, menu: name, kind: "menu" });
+const word = (label, type) => ({ label, type, kind: "word" });
+const digit = (d) => ({ label: d, type: d, kind: "digit" });
+const op = (label, type) => ({ label, type, kind: "op" });
 
-  { label: "C", run: clearLine, kind: "fn" },
-  { label: "(", type: "(" },
-  { label: ")", type: ")" },
-  { label: "^", type: "^" },
-  { label: "÷", type: "/", kind: "op" },
+const FUNCTION_KEYS = [
+  menu("trig"), menu("calc"), menu("alg"), menu("num"), menu("mat"), menu("stat"),
+  word("sin", "sin(|)"), word("cos", "cos(|)"), word("tan", "tan(|)"), word("ln", "log(|)"), word("log", "log(|, 10)"), { label: "√", type: "sqrt(|)" },
+  { label: "x", type: "x", kind: "var" }, { label: "π", type: "pi" }, { label: "e", type: "e", kind: "var" }, { label: "^", type: "^" }, { label: "x²", type: "^2" }, { label: "abc", run: systemKeyboard, kind: "word" },
+  { label: "(", type: "(" }, { label: ")", type: ")" }, { label: ",", type: ", " }, { label: "=", type: "=" },
+  { label: "◀", run: () => moveCaret(-1), repeat: true }, { label: "▶", run: () => moveCaret(1), repeat: true },
+];
 
-  { label: "x", type: "x", kind: "var" },
-  { label: "7", type: "7", kind: "digit" },
-  { label: "8", type: "8", kind: "digit" },
-  { label: "9", type: "9", kind: "digit" },
-  { label: "×", type: "*", kind: "op" },
-
-  { label: "π", type: "pi" },
-  { label: "4", type: "4", kind: "digit" },
-  { label: "5", type: "5", kind: "digit" },
-  { label: "6", type: "6", kind: "digit" },
-  { label: "−", type: "-", kind: "op" },
-
-  { label: "√", type: "sqrt(|)" },
-  { label: "1", type: "1", kind: "digit" },
-  { label: "2", type: "2", kind: "digit" },
-  { label: "3", type: "3", kind: "digit" },
-  { label: "+", type: "+", kind: "op" },
-
-  { label: ",", type: ", " },
-  { label: "0", type: "0", kind: "digit" },
-  { label: ".", type: ".", kind: "digit" },
-  { label: "=", type: "=" },
-  { label: "⏎", run: submit, kind: "enter" },
+const NUMBER_KEYS = [
+  digit("7"), digit("8"), digit("9"), { label: "⌫", run: backspace, repeat: true, kind: "fn" }, { label: "C", run: clearLine, kind: "fn" },
+  digit("4"), digit("5"), digit("6"), op("×", "*"), op("÷", "/"),
+  digit("1"), digit("2"), digit("3"), op("+", "+"), op("−", "-"),
+  digit("0"), digit("."), word("ans", "ans"), { label: "all", menu: "all", kind: "fn" }, { label: "⏎", run: submit, kind: "enter" },
 ];
 
 function press(key) {
-  if (key.run !== toggleSheet) closeSheet();
+  if (key.menu) return openMenu(key.menu);
+  if (MENUS[state.menu] && /^\d$/.test(key.type)) return pick(itemIndex(key.type)); // a menu's item by number
+  closeSheet();
   if (key.type) insert(key.type);
   else key.run();
 }
 
+const keyOf = new Map(); // button -> its key
+
 function renderKeypad() {
-  keypadEl.replaceChildren(
-    ...KEYS.map((key, i) => {
+  const grid = (className, keys) => {
+    const node = el("div", className);
+    for (const key of keys) {
       const button = el("button", `key ${key.kind ?? ""}`, key.label);
       button.type = "button";
-      button.dataset.i = i;
-      return button;
-    }),
-  );
+      keyOf.set(button, key);
+      node.append(button);
+    }
+    return node;
+  };
+  keypadEl.replaceChildren(grid("functions", FUNCTION_KEYS), grid("numbers", NUMBER_KEYS));
 }
 
 // Keys act on release, so iOS takes abc's focus() as part of the tap; held, ⌫ and the
@@ -411,7 +449,7 @@ keypadEl.addEventListener("pointerdown", (e) => {
   const button = e.target.closest(".key");
   if (!button || held) return;
   e.preventDefault(); // keep the focus in the input
-  const key = KEYS[button.dataset.i];
+  const key = keyOf.get(button);
   held = { button, key, id: e.pointerId, repeated: false, timer: null };
   button.classList.add("down");
   if (key.repeat) {
@@ -465,7 +503,7 @@ function onMessage(msg) {
   } else if (msg.type === "ready") {
     state.catalog = msg.catalog;
     state.names = msg.names;
-    if (!sheetEl.hidden) openSheet();
+    if (state.menu) openMenu(state.menu);
   } else if (msg.type === "pending") {
     const entry = { id: msg.id, input: msg.input, pending: true };
     state.entries.push(entry);

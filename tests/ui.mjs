@@ -55,9 +55,35 @@ await tap(".entry:last-child .decimal");
 check((await line()).startsWith("0.3333"), "a tap on the decimal value inserts it", await line());
 await key("C");
 
-// the function list inserts with the caret inside the brackets
-await key("f(x)");
-check(await page.isVisible("#sheet"), "f(x) opens the list", false);
+// function keys type with the caret inside the brackets, around a selection
+await key("sin");
+check((await line()) === "sin()", "sin", await line());
+await key("C");
+await page.keyboard.type("x+1");
+await page.evaluate(() => input.select());
+await key("√");
+check((await line()) === "sqrt(x+1)", "√ around a selection", await line());
+await key("C");
+
+// a menu's items by number: alg 2 is factor; a digit typed on a keyboard picks too
+await keys("alg", "2");
+check(!(await page.isVisible("#sheet")), "picking closes the menu", true);
+check((await line()) === "factor()", "alg 2", await line());
+await key("C");
+await key("trig");
+check(await page.isVisible("#sheet .menu"), "trig opens its menu", false);
+await page.keyboard.press("3");
+check((await line()) === "atan()", "trig, then 3 on a keyboard", await line());
+await key("C");
+await keys("mat", "4");
+check((await line()) === "ans.inv()", "a method on an empty line applies to ans", await line());
+await key("C");
+await keys("calc", "calc");
+check(!(await page.isVisible("#sheet")), "a menu's key again closes it", true);
+
+// the list of everything inserts with the caret inside the brackets
+await key("all");
+check(await page.isVisible("#sheet"), "all opens the list", false);
 await page.locator("#sheet .row", { hasText: "factor" }).first().scrollIntoViewIfNeeded();
 await tap('#sheet .row:has(code.name:text-is("factor"))');
 check(!(await page.isVisible("#sheet")), "picking closes the list", true);

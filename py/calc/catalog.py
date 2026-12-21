@@ -1,5 +1,6 @@
 """
-The function list the f(x) key opens: what can be typed, grouped, each with an example.
+Everything that can be typed, grouped, each with an example: what the keypad's `all` lists,
+and where its menus take their descriptions from.
 
 A curated list of SymPy functions: all of SymPy would be thousands of names, mostly
 noise. The page adds "Your definitions" (names defined in the session) on top.
