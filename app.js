@@ -432,20 +432,48 @@ input.addEventListener("keydown", (e) => {
 });
 input.addEventListener("input", edited);
 
-// typing anywhere lands in the line; Ctrl+C is esc (and stops a computation), Ctrl+P the menu,
-// Ctrl+L clears the tape (as :clear does, keeping the line)
+// Ctrl+V pastes on a Mac too (Cmd+V does anyway)
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+
+// copies the line's selection, or else the tape's cell ▲ ▼ selected
+function copy() {
+  const text = input.value.slice(input.selectionStart, input.selectionEnd) || state.selected?.dataset.insert;
+  if (text) navigator.clipboard.writeText(text).catch(() => {});
+}
+
+async function paste() {
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    return; // not allowed
+  }
+  input.setRangeText(text, input.selectionStart, input.selectionEnd, "end");
+  edited();
+}
+
+// Ctrl+ these, over what the browser would do (print, reload, the address bar…). Ctrl+A and
+// Ctrl+E (start and end of the line) are the browser's own on a Mac
+const CTRL = {
+  p: () => openMenu("menu"),
+  r: () => openMenu("vars"),
+  l: () => send({ type: "clear" }), // as :clear, keeping the line
+  u: () => {
+    input.setRangeText("", 0, input.selectionStart); // to the start of the line
+    edited();
+  },
+  c: copy, // with Cmd too: it copies a tape cell as well
+  ...(MAC && { v: paste }), // elsewhere Ctrl+V is the browser's paste
+};
+
+// typing anywhere lands in the line
 document.addEventListener("keydown", (e) => {
-  const ctrl = e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
-  if (ctrl && e.key === "c" && !(document.activeElement === input && input.selectionStart !== input.selectionEnd)) {
-    e.preventDefault(); // with text selected, it copies
-    send({ type: "interrupt" });
-    navigate("esc");
-  } else if (ctrl && e.key === "p") {
-    e.preventDefault(); // not print
-    openMenu("menu");
-  } else if (ctrl && e.key === "l") {
-    e.preventDefault(); // not the address bar
-    send({ type: "clear" });
+  const only = !e.altKey && !e.shiftKey;
+  const ctrl = only && e.ctrlKey && !e.metaKey;
+  if ((ctrl && CTRL[e.key]) || (only && e.metaKey && !e.ctrlKey && e.key === "c")) {
+    if (e.key === "c" && !navigator.clipboard) return; // not https: the browser's own copy
+    e.preventDefault();
+    CTRL[e.key]();
   } else if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus();
 });
 // taps and clicks on the screen don't take the focus from the line

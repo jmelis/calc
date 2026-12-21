@@ -13,23 +13,24 @@
 # or starting with a digit or one of > ! * & |). tests/test_menus.py checks the file:
 # labels unique within a menu, and every function it types exists.
 
-calc:
-  diff: { type: "diff(|, x)", about: "Derivative" }
-  integrate: { type: "integrate(|, x)", about: "Integral" }
-  integrate a…b: { type: "integrate(|, (x, 0, 1))", about: "Definite integral, from a to b" }
-  limit: { type: "limit(|, x, 0)", about: "Limit as x → a" }
-  series: { type: "series(|, x, 0, 6)", about: "Taylor series around a, up to order n" }
-  summation: { type: "summation(|, (k, 1, n))", about: "Sum for k from a to b" }
-  dsolve: { type: "dsolve(|, f(x))", about: "Solve a differential equation for f(x)" }
-  ∞: { type: "oo", about: "Infinity, typed oo: limit(1/x, x, oo)" }
-  more:
-    product: { type: "product(|, (k, 1, n))", about: "Product for k from a to b" }
-    Derivative: { type: "Derivative(|, x)", about: "A derivative, shown and not computed" }
-    Integral: { type: "Integral(|, x)", about: "An integral, shown and not computed" }
-    Sum: { type: "Sum(|, (k, 1, n))", about: "A sum, shown and not computed" }
-    Product: { type: "Product(|, (k, 1, n))", about: "A product, shown and not computed" }
-    Limit: { type: "Limit(|, x, 0)", about: "A limit, shown and not computed" }
-    doit: { type: ".doit()", about: "Compute what was shown and not computed: ans.doit()" }
+trig:
+  °: { type: "°", about: "Degrees: sin(30°)" }
+  deg: { type: "deg(|)", about: "Radians to degrees" }
+  rad: { type: "rad(|)", about: "Degrees to radians" }
+  atan2: { type: "atan2(|, )", about: "The angle of the point (x, y): atan2(y, x)" }
+  trigsimp: { type: "trigsimp(|)", about: "Simplify trigonometric expressions" }
+  expand_trig: { type: "expand_trig(|)", about: "sin(2x) as 2 sin(x) cos(x), and so on" }
+  sec csc cot:
+    sec: { type: "sec(|)", about: "Secant" }
+    csc: { type: "csc(|)", about: "Cosecant" }
+    cot: { type: "cot(|)", about: "Cotangent" }
+  hyper:
+    sinh: { type: "sinh(|)", about: "Hyperbolic sine" }
+    cosh: { type: "cosh(|)", about: "Hyperbolic cosine" }
+    tanh: { type: "tanh(|)", about: "Hyperbolic tangent" }
+    asinh: { type: "asinh(|)", about: "Inverse hyperbolic sine" }
+    acosh: { type: "acosh(|)", about: "Inverse hyperbolic cosine" }
+    atanh: { type: "atanh(|)", about: "Inverse hyperbolic tangent" }
 alg:
   solve: { type: "solve(|, x)", about: "Solve for x: an equation, or an expression = 0" }
   factor: { type: "factor(|)", about: "Factor" }
@@ -56,24 +57,6 @@ alg:
     ≠: { type: "!=", about: "Not equal" }
     "==": { type: "==", about: "Equal (true or false; = makes an equation)" }
     Piecewise: { type: "Piecewise((|, x > 0), (-x, True))", about: "A function by cases" }
-trig:
-  °: { type: "°", about: "Degrees: sin(30°)" }
-  deg: { type: "deg(|)", about: "Radians to degrees" }
-  rad: { type: "rad(|)", about: "Degrees to radians" }
-  atan2: { type: "atan2(|, )", about: "The angle of the point (x, y): atan2(y, x)" }
-  trigsimp: { type: "trigsimp(|)", about: "Simplify trigonometric expressions" }
-  expand_trig: { type: "expand_trig(|)", about: "sin(2x) as 2 sin(x) cos(x), and so on" }
-  sec csc cot:
-    sec: { type: "sec(|)", about: "Secant" }
-    csc: { type: "csc(|)", about: "Cosecant" }
-    cot: { type: "cot(|)", about: "Cotangent" }
-  hyper:
-    sinh: { type: "sinh(|)", about: "Hyperbolic sine" }
-    cosh: { type: "cosh(|)", about: "Hyperbolic cosine" }
-    tanh: { type: "tanh(|)", about: "Hyperbolic tangent" }
-    asinh: { type: "asinh(|)", about: "Inverse hyperbolic sine" }
-    acosh: { type: "acosh(|)", about: "Inverse hyperbolic cosine" }
-    atanh: { type: "atanh(|)", about: "Inverse hyperbolic tangent" }
 num:
   abs: { type: "abs(|)", about: "Absolute value" }
   round: { type: "round(|, 2)", about: "Round to some decimals" }
@@ -93,6 +76,30 @@ num:
     factorint: { type: "factorint(|)", about: "Prime factors, with their powers" }
     divisors: { type: "divisors(|)", about: "All divisors" }
     prime: { type: "prime(|)", about: "The n-th prime" }
+complex:
+  i: { type: "I", about: "The imaginary unit" }
+  re: { type: "re(|)", about: "Real part" }
+  im: { type: "im(|)", about: "Imaginary part" }
+  abs: { type: "abs(|)", about: "Modulus" }
+  arg: { type: "arg(|)", about: "Argument (angle)" }
+  conjugate: { type: "conjugate(|)", about: "Complex conjugate" }
+calc:
+  diff: { type: "diff(|, x)", about: "Derivative" }
+  integrate: { type: "integrate(|, x)", about: "Integral" }
+  integrate a…b: { type: "integrate(|, (x, 0, 1))", about: "Definite integral, from a to b" }
+  limit: { type: "limit(|, x, 0)", about: "Limit as x → a" }
+  series: { type: "series(|, x, 0, 6)", about: "Taylor series around a, up to order n" }
+  summation: { type: "summation(|, (k, 1, n))", about: "Sum for k from a to b" }
+  dsolve: { type: "dsolve(|, f(x))", about: "Solve a differential equation for f(x)" }
+  ∞: { type: "oo", about: "Infinity, typed oo: limit(1/x, x, oo)" }
+  more:
+    product: { type: "product(|, (k, 1, n))", about: "Product for k from a to b" }
+    Derivative: { type: "Derivative(|, x)", about: "A derivative, shown and not computed" }
+    Integral: { type: "Integral(|, x)", about: "An integral, shown and not computed" }
+    Sum: { type: "Sum(|, (k, 1, n))", about: "A sum, shown and not computed" }
+    Product: { type: "Product(|, (k, 1, n))", about: "A product, shown and not computed" }
+    Limit: { type: "Limit(|, x, 0)", about: "A limit, shown and not computed" }
+    doit: { type: ".doit()", about: "Compute what was shown and not computed: ans.doit()" }
 matrix:
   "M[…]": { type: "M[|]", about: "A matrix: M[1, 2] a row, M[[1, 2], [3, 4]] rows" }
   "V[…]": { type: "V[|]", about: "A column vector: V[1, 2, 3]" }
@@ -145,13 +152,6 @@ plot:
   plt.plot: { type: "plt.plot([|], [])", about: "Plot data: xs, then ys (matplotlib)" }
   plt.scatter: { type: "plt.scatter([|], [])", about: "Points: xs, then ys (matplotlib)" }
   plt.hist: { type: "plt.hist([|])", about: "A histogram (matplotlib)" }
-complex:
-  i: { type: "I", about: "The imaginary unit" }
-  re: { type: "re(|)", about: "Real part" }
-  im: { type: "im(|)", about: "Imaginary part" }
-  abs: { type: "abs(|)", about: "Modulus" }
-  arg: { type: "arg(|)", about: "Argument (angle)" }
-  conjugate: { type: "conjugate(|)", about: "Complex conjugate" }
 more:
   clear: { type: ":clear", about: "Empty the tape (the variables stay)" }
   reset: { type: ":reset", about: "Empty the tape and forget the variables" }
@@ -161,13 +161,14 @@ more:
     f(x) = …: { type: "f(x) = |", about: "Define a function" }
     x y: { type: "x y", about: "A space multiplies: xy is one name" }
     "1E3": { type: "E", about: "Times a power of ten: 6.02E23" }
+    "+ − × ÷ ^": { type: "", about: "First on a line: continue from ans" }
     keybindings:
       ⏎: { type: "", about: "Evaluate, or insert what ▲ ▼ selected; on an empty line, repeat" }
-      ▲ ▼: { type: "", about: "Select on the tape, or move in a menu" }
+      ▲ ▼: { type: "", about: "Select on the tape; in a menu, move (or pick by its digit)" }
       ◀ ▶: { type: "", about: "Move the caret; in a menu, go back or pick" }
       esc: { type: "", about: "Back out of a menu, let go of the selection, or clear the line" }
-      1–9: { type: "", about: "Pick in a menu" }
-      Ctrl+C: { type: "", about: "esc, and stop a computation (copies with text selected)" }
       Ctrl+P: { type: "", about: "The menu key" }
+      Ctrl+R: { type: "", about: "The vars key" }
       Ctrl+L: { type: "", about: "Clear the tape (:clear), keeping the line" }
-      "+ − × ÷ ^": { type: "", about: "First on a line: continue from ans" }
+      Ctrl+U: { type: "", about: "Delete to the start of the line (Ctrl+A, Ctrl+E: go to the start, the end)" }
+      Ctrl+C Ctrl+V: { type: "", about: "Copy what's selected, on the line or the tape; paste" }

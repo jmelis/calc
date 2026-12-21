@@ -92,11 +92,12 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   goes in `menus.yaml`, with a line saying what it is.
 - **Keyboard**: the same as the keys (`navigate`): ↑ ↓ the tape or a menu, ⏎ inserts the selected
   cell or evaluates (on an empty line: repeats the last entry), Esc closes a menu, lets go of
-  the selection or clears the line, digits pick in a menu. Ctrl+C is Esc and also stops a
-  computation (with text selected, it copies); Ctrl+P is the `menu` key; Ctrl+L clears the
-  tape (`:clear`). An
+  the selection or clears the line, digits pick in a menu. `CTRL`: Ctrl+P is the `menu` key,
+  Ctrl+R `vars`, Ctrl+L clears the tape (`:clear`), Ctrl+U deletes to the start of the line,
+  Ctrl+C (and Cmd+C) copies the line's selection or else the selected tape cell, Ctrl+V pastes
+  on a Mac too. The keys' list is in `menus.yaml` (more › help › keybindings): keep it current. An
   operator first continues from `ans` (`--5` types `-5`).
-- **Interrupt** (the entry's *stop*, Ctrl+C) terminates the worker and starts a new one from the
+- **Interrupt** (the entry's *stop*) terminates the worker and starts a new one from the
   state saved after the last result; the entry shows `KeyboardInterrupt`. Interrupting Python in
   place needs SharedArrayBuffer, i.e. cross-origin isolation headers that GitHub Pages can't send.
 - **Startup**: the saved tape shows immediately; input submitted before Python is ready waits.
