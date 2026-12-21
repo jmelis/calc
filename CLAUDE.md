@@ -93,7 +93,8 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
 - **Keyboard**: the same as the keys (`navigate`): ↑ ↓ the tape or a menu, ⏎ inserts the selected
   cell or evaluates (on an empty line: repeats the last entry), Esc closes a menu, lets go of
   the selection or clears the line, digits pick in a menu. Ctrl+C is Esc and also stops a
-  computation (with text selected, it copies); Ctrl+P is the `menu` key. An
+  computation (with text selected, it copies); Ctrl+P is the `menu` key; Ctrl+L clears the
+  tape (`:clear`). An
   operator first continues from `ans` (`--5` types `-5`).
 - **Interrupt** (the entry's *stop*, Ctrl+C) terminates the worker and starts a new one from the
   state saved after the last result; the entry shows `KeyboardInterrupt`. Interrupting Python in

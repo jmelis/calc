@@ -431,7 +431,8 @@ input.addEventListener("keydown", (e) => {
 });
 input.addEventListener("input", edited);
 
-// typing anywhere lands in the line; Ctrl+C is esc (and stops a computation), Ctrl+P the menu
+// typing anywhere lands in the line; Ctrl+C is esc (and stops a computation), Ctrl+P the menu,
+// Ctrl+L clears the tape (as :clear does, keeping the line)
 document.addEventListener("keydown", (e) => {
   const ctrl = e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
   if (ctrl && e.key === "c" && !(document.activeElement === input && input.selectionStart !== input.selectionEnd)) {
@@ -441,6 +442,9 @@ document.addEventListener("keydown", (e) => {
   } else if (ctrl && e.key === "p") {
     e.preventDefault(); // not print
     openMenu("menu");
+  } else if (ctrl && e.key === "l") {
+    e.preventDefault(); // not the address bar
+    send({ type: "clear" });
   } else if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus();
 });
 // taps and clicks on the screen don't take the focus from the line

@@ -140,6 +140,14 @@ check((await menuTitle()) === null, "Ctrl+P at the top closes", await menuTitle(
 await page.keyboard.type("1+1");
 await page.keyboard.press("Control+c");
 check((await line()) === "", "Ctrl+C clears the line", await line());
+await page.keyboard.type("2+2");
+await page.keyboard.press("Enter");
+await settled();
+await page.keyboard.type("7");
+await page.keyboard.press("Control+l");
+await page.waitForFunction(() => !state.entries.length);
+check((await line()) === "7", "Ctrl+L clears the tape and keeps the line", await line());
+await page.keyboard.press("Escape");
 
 // vars lists what's defined; a reload keeps the tape and the variables
 await page.keyboard.type("a = 7");
@@ -154,7 +162,7 @@ await page.keyboard.type("a * 6");
 await page.keyboard.press("Enter");
 await settled();
 check((await last()).result?.text === "42", "a survives a reload", (await last()).result);
-check((await page.evaluate(() => state.entries.length)) === 4, "the tape survives a reload", await page.evaluate(() => state.entries.length));
+check((await page.evaluate(() => state.entries.length)) === 2, "the tape survives a reload", await page.evaluate(() => state.entries.length));
 
 await browser.close();
 if (failures.length) {
