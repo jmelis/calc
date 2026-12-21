@@ -116,7 +116,6 @@ function renderEntry(entry) {
 function renderTape() {
   select(null);
   tapeEl.replaceChildren(...state.entries.map(renderEntry));
-  if (!state.entries.length) tapeEl.append(el("p", "hint", "Type an expression and press ⏎. menu lists the functions; ▲ picks up earlier results."));
   scrollToEnd(tapeEl);
 }
 
@@ -125,10 +124,7 @@ function showEntry(entry) {
   const old = tapeEl.querySelector(`.entry[data-id="${entry.id}"]`);
   if (old?.contains(state.selected)) select(null);
   if (old) old.replaceWith(node);
-  else {
-    tapeEl.querySelector(".hint")?.remove();
-    tapeEl.append(node);
-  }
+  else tapeEl.append(node);
   if (!state.selected) scrollToEnd(node);
 }
 
@@ -416,9 +412,7 @@ const KEYBOARD_NAV = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", Arro
 input.addEventListener("keydown", (e) => {
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
   const action = plain && KEYBOARD_NAV[e.key];
-  if (e.key === "c" && e.ctrlKey && input.selectionStart === input.selectionEnd) {
-    send({ type: "interrupt" }); // nothing selected, so it isn't a copy
-  } else if (state.menu && plain && (action || /^[1-9]$/.test(e.key))) {
+  if (state.menu && plain && (action || /^[1-9]$/.test(e.key))) {
     e.preventDefault();
     if (action) navigate(action);
     else menuPick(Number(e.key) - 1);
@@ -437,9 +431,17 @@ input.addEventListener("keydown", (e) => {
 });
 input.addEventListener("input", edited);
 
-// typing anywhere lands in the line
+// typing anywhere lands in the line; Ctrl+C is esc (and stops a computation), Ctrl+P the menu
 document.addEventListener("keydown", (e) => {
-  if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus();
+  const ctrl = e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+  if (ctrl && e.key === "c" && !(document.activeElement === input && input.selectionStart !== input.selectionEnd)) {
+    e.preventDefault(); // with text selected, it copies
+    send({ type: "interrupt" });
+    navigate("esc");
+  } else if (ctrl && e.key === "p") {
+    e.preventDefault(); // not print
+    openMenu("menu");
+  } else if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus();
 });
 // taps and clicks on the screen don't take the focus from the line
 for (const node of [tapeEl, menuEl]) node.addEventListener("mousedown", (e) => e.preventDefault());

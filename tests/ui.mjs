@@ -131,6 +131,15 @@ await page.keyboard.press("ArrowDown");
 await page.keyboard.press("Enter");
 check((await line()) === "factor()", "a keyboard's digits and arrows in menus", await line());
 await page.keyboard.press("Escape");
+await page.keyboard.press("Control+p");
+check((await menuTitle()) === "menu › alg", "Ctrl+P is the menu key", await menuTitle());
+await page.keyboard.press("Control+c");
+check((await menuTitle()) === "menu", "Ctrl+C is esc", await menuTitle());
+await page.keyboard.press("Control+p");
+check((await menuTitle()) === null, "Ctrl+P at the top closes", await menuTitle());
+await page.keyboard.type("1+1");
+await page.keyboard.press("Control+c");
+check((await line()) === "", "Ctrl+C clears the line", await line());
 
 // vars lists what's defined; a reload keeps the tape and the variables
 await page.keyboard.type("a = 7");

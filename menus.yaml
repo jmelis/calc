@@ -19,15 +19,16 @@ calc:
   limit: { type: "limit(|, x, 0)", about: "Limit as x → a" }
   series: { type: "series(|, x, 0, 6)", about: "Taylor series around a, up to order n" }
   summation: { type: "summation(|, (k, 1, n))", about: "Sum for k from a to b" }
-  product: { type: "product(|, (k, 1, n))", about: "Product for k from a to b" }
   dsolve: { type: "dsolve(|, f(x))", about: "Solve a differential equation for f(x)" }
-  unevaluated:
+  ∞: { type: "oo", about: "Infinity, typed oo: limit(1/x, x, oo)" }
+  more:
+    product: { type: "product(|, (k, 1, n))", about: "Product for k from a to b" }
     Derivative: { type: "Derivative(|, x)", about: "A derivative, shown and not computed" }
     Integral: { type: "Integral(|, x)", about: "An integral, shown and not computed" }
     Sum: { type: "Sum(|, (k, 1, n))", about: "A sum, shown and not computed" }
     Product: { type: "Product(|, (k, 1, n))", about: "A product, shown and not computed" }
     Limit: { type: "Limit(|, x, 0)", about: "A limit, shown and not computed" }
-    doit: { type: ".doit()", about: "Compute it: ans.doit()" }
+    doit: { type: ".doit()", about: "Compute what was shown and not computed: ans.doit()" }
 alg:
   solve: { type: "solve(|, x)", about: "Solve for x: an equation, or an expression = 0" }
   factor: { type: "factor(|)", about: "Factor" }
@@ -151,11 +152,11 @@ complex:
   arg: { type: "arg(|)", about: "Argument (angle)" }
   conjugate: { type: "conjugate(|)", about: "Complex conjugate" }
 more:
-  $n: { type: "$|", about: "The result of entry n: $3 + 1" }
-  a = …: { type: "a = |", about: "Give a value a name" }
-  f(x) = …: { type: "f(x) = |", about: "Define a function" }
-  x y: { type: "x y", about: "A space multiplies: xy is one name" }
-  "1E3": { type: "E", about: "Times a power of ten: 6.02E23" }
-  oo: { type: "oo", about: "Infinity" }
   clear: { type: ":clear", about: "Empty the tape (the variables stay)" }
   reset: { type: ":reset", about: "Empty the tape and forget the variables" }
+  help:
+    $n: { type: "$|", about: "The result of entry n: $3 + 1" }
+    a = …: { type: "a = |", about: "Give a value a name" }
+    f(x) = …: { type: "f(x) = |", about: "Define a function" }
+    x y: { type: "x y", about: "A space multiplies: xy is one name" }
+    "1E3": { type: "E", about: "Times a power of ten: 6.02E23" }
