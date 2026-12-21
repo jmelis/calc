@@ -166,9 +166,8 @@ more:
       ⏎: { type: "", about: "Evaluate, or insert what ▲ ▼ selected; on an empty line, repeat" }
       ▲ ▼: { type: "", about: "Select on the tape; in a menu, move (or pick by its digit)" }
       ◀ ▶: { type: "", about: "Move the caret; in a menu, go back or pick" }
-      esc: { type: "", about: "Back out of a menu, let go of the selection, or clear the line" }
-      Ctrl+P: { type: "", about: "The menu key" }
-      Ctrl+R: { type: "", about: "The vars key" }
+      esc: { type: "", about: "Stop a computation, back out of a menu, let go of the selection, or clear the line" }
+      ":m :v :h": { type: "", about: "Typed, then ⏎: the menu, vars, this help (:menu :vars :help)" }
+      Cmd+C: { type: "", about: "Copy the cell ▲ ▼ selected (Ctrl+C off a Mac; on a phone, hold a cell)" }
       Ctrl+L: { type: "", about: "Clear the tape (:clear), keeping the line" }
       Ctrl+U: { type: "", about: "Delete to the start of the line (Ctrl+A, Ctrl+E: go to the start, the end)" }
-      Ctrl+C Ctrl+V: { type: "", about: "Copy what's selected, on the line or the tape; paste" }

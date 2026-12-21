@@ -73,7 +73,7 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   (skipped for plain arithmetic, which typesets as typed), the input. Each of those is a cell
   (`data-insert`): ▲ ▼ select one (▲ from the line takes the last, ▼ past the last is the line
   again) and ⏎ inserts it, in brackets after other text, which is also how an earlier line is
-  recalled. A tap inserts one directly.
+  recalled. A tap inserts one directly; holding one (half a second) copies it.
 - **The keypad**: 40 equal keys, five by eight, as on a scientific calculator: `shift alpha ▲
   menu esc`, `vars ◀ ▼ ▶ ⌫`, `sin cos tan ln √`, `^ ( ) , ÷`, `x 7 8 9 ×`, `π 4 5 6 −`,
   `= 1 2 3 +`, `E 0 . ans ⏎`. Each prints its shift function at the top left (asin acos atan eˣ
@@ -91,13 +91,13 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   Any other key closes it and does what it does. A function worth finding
   goes in `menus.yaml`, with a line saying what it is.
 - **Keyboard**: the same as the keys (`navigate`): ↑ ↓ the tape or a menu, ⏎ inserts the selected
-  cell or evaluates (on an empty line: repeats the last entry), Esc closes a menu, lets go of
-  the selection or clears the line, digits pick in a menu. `CTRL`: Ctrl+P is the `menu` key,
-  Ctrl+R `vars`, Ctrl+L clears the tape (`:clear`), Ctrl+U deletes to the start of the line,
-  Ctrl+C (and Cmd+C) copies the line's selection or else the selected tape cell, Ctrl+V pastes
-  on a Mac too. The keys' list is in `menus.yaml` (more › help › keybindings): keep it current. An
+  cell or evaluates (on an empty line: repeats the last entry), Esc stops a computation,
+  closes a menu, lets go of the selection or clears the line, digits pick in a menu. The
+  system's copy key (Cmd+C on a Mac) copies the selected tape cell; `CTRL`: Ctrl+L clears the
+  tape, Ctrl+U deletes to the start of the line. `:m`, `:v`, `:h` (`:menu`, `:vars`,
+  `:help`) and ⏎ open the menu, vars, help (`COMMANDS`). The keys' list is in `menus.yaml` (more › help › keybindings): keep it current. An
   operator first continues from `ans` (`--5` types `-5`).
-- **Interrupt** (the entry's *stop*) terminates the worker and starts a new one from the
+- **Interrupt** (esc, the entry's *stop*) terminates the worker and starts a new one from the
   state saved after the last result; the entry shows `KeyboardInterrupt`. Interrupting Python in
   place needs SharedArrayBuffer, i.e. cross-origin isolation headers that GitHub Pages can't send.
 - **Startup**: the saved tape shows immediately; input submitted before Python is ready waits.
@@ -183,4 +183,5 @@ database, then reload.
 | `M[1, 2]`, `M[[1, 2], [3, 4]]`, `V[1, 2]` | A matrix row, a matrix from rows, a column vector |
 | `A[0, 1] = 5`, `v[0] = 9` | Change part of a defined value |
 | `:clear`, `:reset` | Empty the tape; also forget all variables |
+| `:m`, `:v`, `:h` | Open the menu, vars, help (`:menu`, `:vars`, `:help`) |
 | `def …`, `for …`, `import …`, anything else | Run as plain Python, one line (`;` between statements) |

@@ -165,10 +165,38 @@ function insertCell(cell) {
   insert(input.value.trim() && !/^[\w.$]+$/.test(text) ? `(${text})` : text);
 }
 
+function copyCell(cell) {
+  navigator.clipboard?.writeText(cell.dataset.insert).catch(() => {});
+}
+
+// A tap on a cell inserts it; holding one copies it, darkened once held long enough. The copy
+// is on release: iOS lets a page write the clipboard only from there, not from a timer
+let heldCell = null; // held long enough
+let holdTimer = null;
+
+tapeEl.addEventListener("pointerdown", (e) => {
+  const cell = e.target.closest("[data-insert]");
+  heldCell = null;
+  clearTimeout(holdTimer);
+  if (cell) holdTimer = setTimeout(() => (heldCell = cell).classList.add("held"), 500);
+});
+tapeEl.addEventListener("pointerup", () => {
+  clearTimeout(holdTimer);
+  heldCell?.classList.remove("held");
+  if (heldCell) copyCell(heldCell);
+});
+tapeEl.addEventListener("pointercancel", () => {
+  // scrolling
+  clearTimeout(holdTimer);
+  heldCell?.classList.remove("held");
+  heldCell = null;
+});
 tapeEl.addEventListener("click", (e) => {
   const cell = e.target.closest("[data-insert]");
-  if (cell) insertCell(cell);
+  if (heldCell) heldCell = null; // a hold: copied, not inserted
+  else if (cell) insertCell(cell);
 });
+tapeEl.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // --- the line -----------------------------------------------------------------------------
 
@@ -227,11 +255,20 @@ function submit() {
   if (!src) src = state.entries.at(-1)?.input ?? "";
   if (!src) return;
   if (/^[+*/^]/.test(src)) src = `ans${src}`; // pasted: an operator first still continues from ans
-  if (src === ":clear") send({ type: "clear" });
-  else if (src === ":reset") send({ type: "reset" });
-  else send({ type: "eval", src });
   clearLine();
+  if (COMMANDS[src]) COMMANDS[src]();
+  else send({ type: "eval", src });
 }
+
+// :help opens the menu at more › help (by those labels: if they move, it opens what it finds)
+const COMMANDS = {
+  ":clear": () => send({ type: "clear" }),
+  ":reset": () => send({ type: "reset" }),
+  ":menu": () => openMenu("menu"),
+  ":vars": () => openMenu("vars"),
+  ":help": () => openMenuAt("more", "help"),
+};
+for (const name of ["menu", "vars", "help"]) COMMANDS[`:${name[0]}`] = COMMANDS[`:${name}`];
 
 // --- the preview: what's being typed, typeset ------------------------------------------------
 
@@ -326,6 +363,21 @@ function openMenu(label) {
   renderMenu();
 }
 
+// the menu key's menu, at the top, then down the submenus with these labels
+function openMenuAt(...labels) {
+  if (state.menu) closeMenu();
+  openMenu("menu");
+  state.menu = state.menu.slice(0, 1);
+  for (const label of labels) {
+    const level = state.menu.at(-1);
+    const i = level.items.findIndex(([l, what]) => l === label && Array.isArray(what));
+    if (i < 0) break;
+    level.index = i;
+    state.menu.push({ label, items: level.items[i][1], index: 0 });
+  }
+  renderMenu();
+}
+
 function closeMenu() {
   if (state.menu?.[0].label === "menu") lastMenu = state.menu;
   state.menu = null;
@@ -393,7 +445,8 @@ function navigate(action) {
   if (action === "up") moveSelection(-1);
   else if (action === "down") moveSelection(1);
   else if (action === "esc") {
-    if (state.alpha === "lock") setAlpha(null);
+    if (state.entries.some((e) => e.pending)) send({ type: "interrupt" });
+    else if (state.alpha === "lock") setAlpha(null);
     else if (state.selected) select(null);
     else clearLine();
   } else if (action === "enter") {
@@ -432,46 +485,27 @@ input.addEventListener("keydown", (e) => {
 });
 input.addEventListener("input", edited);
 
-// Ctrl+V pastes on a Mac too (Cmd+V does anyway)
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
-// copies the line's selection, or else the tape's cell ▲ ▼ selected
-function copy() {
-  const text = input.value.slice(input.selectionStart, input.selectionEnd) || state.selected?.dataset.insert;
-  if (text) navigator.clipboard.writeText(text).catch(() => {});
-}
-
-async function paste() {
-  let text;
-  try {
-    text = await navigator.clipboard.readText();
-  } catch {
-    return; // not allowed
-  }
-  input.setRangeText(text, input.selectionStart, input.selectionEnd, "end");
-  edited();
-}
-
-// Ctrl+ these, over what the browser would do (print, reload, the address bar…). Ctrl+A and
-// Ctrl+E (start and end of the line) are the browser's own on a Mac
+// Ctrl+L clears the tape (as :clear, keeping the line), Ctrl+U deletes to the start of the
+// line; Ctrl+A and Ctrl+E (start and end) are the browser's own on a Mac
 const CTRL = {
-  p: () => openMenu("menu"),
-  r: () => openMenu("vars"),
-  l: () => send({ type: "clear" }), // as :clear, keeping the line
+  l: () => send({ type: "clear" }),
   u: () => {
-    input.setRangeText("", 0, input.selectionStart); // to the start of the line
+    input.setRangeText("", 0, input.selectionStart);
     edited();
   },
-  c: copy, // with Cmd too: it copies a tape cell as well
-  ...(MAC && { v: paste }), // elsewhere Ctrl+V is the browser's paste
 };
 
 // typing anywhere lands in the line
 document.addEventListener("keydown", (e) => {
   const only = !e.altKey && !e.shiftKey;
-  const ctrl = only && e.ctrlKey && !e.metaKey;
-  if ((ctrl && CTRL[e.key]) || (only && e.metaKey && !e.ctrlKey && e.key === "c")) {
-    if (e.key === "c" && !navigator.clipboard) return; // not https: the browser's own copy
+  // the system's copy key (Cmd+C on a Mac): the cell ▲ ▼ selected, unless text on the line is
+  const copyKey = only && e.key === "c" && (MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey);
+  if (copyKey && state.selected && input.selectionStart === input.selectionEnd) {
+    e.preventDefault();
+    copyCell(state.selected);
+  } else if (only && e.ctrlKey && !e.metaKey && CTRL[e.key]) {
     e.preventDefault();
     CTRL[e.key]();
   } else if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus();

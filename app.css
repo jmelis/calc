@@ -92,6 +92,8 @@ main {
 
 /* the tape cell ▲ ▼ are on (⏎ inserts it) */
 .selected { border-radius: 4px; background: rgba(35, 40, 31, 0.14); }
+/* held to copy */
+.held { border-radius: 4px; background: rgba(35, 40, 31, 0.3); }
 
 .entry { padding: 6px 0; border-bottom: 1px solid var(--rule); }
 .entry:last-child { border-bottom: 0; }
