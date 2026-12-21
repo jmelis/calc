@@ -92,8 +92,12 @@ function renderEntry(entry) {
     return node;
   }
   for (const out of entry.outputs ?? []) {
-    if (out.kind === "text") node.append(el("pre", "printed", out.text.replace(/\n$/, "")));
-    else if (out.kind === "image") {
+    if (out.kind === "text") {
+      // a cell too: ▲ ▼ select it, a tap inserts it, holding it copies it
+      const printed = el("pre", "printed", out.text.replace(/\n$/, ""));
+      printed.dataset.insert = printed.textContent;
+      node.append(printed);
+    } else if (out.kind === "image") {
       const img = el("img", "plot");
       img.src = `data:image/png;base64,${out.png}`;
       if (out.width) img.style.width = `${out.width}px`; // the PNG is 2x, for sharp screens

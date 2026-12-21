@@ -154,6 +154,13 @@ await page.keyboard.type("g(4)");
 await key("⏎");
 await settled();
 check((await last()).result?.text === "5", "the block's function", (await last()).result);
+// what's printed is a cell too
+await page.keyboard.type("print(6*7)");
+await key("⏎");
+await settled();
+await key("▲");
+check(await page.evaluate(() => state.selected?.classList.contains("printed") && state.selected.dataset.insert === "42"), "▲ selects printed output", false);
+await key("esc");
 await page.keyboard.type("1+");
 await keys("shift", "⏎");
 check((await line()) === "1+\n", "shift ⏎ adds a line", await line());

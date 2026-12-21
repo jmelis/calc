@@ -73,7 +73,8 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   (skipped for plain arithmetic, which typesets as typed), the input. Each of those is a cell
   (`data-insert`): ▲ ▼ select one (▲ from the line takes the last, ▼ past the last is the line
   again) and ⏎ inserts it, in brackets after other text, which is also how an earlier line is
-  recalled. A tap inserts one directly; holding one (half a second) copies it.
+  recalled. Printed output is a cell too. A tap inserts one directly; holding one (half a
+  second) copies it.
 - **The keypad**: 40 equal keys, five by eight, as on a scientific calculator: `shift alpha ▲
   menu esc`, `vars ◀ ▼ ▶ ⌫`, `sin cos tan ln √`, `^ ( ) , ÷`, `x 7 8 9 ×`, `π 4 5 6 −`,
   `= 1 2 3 +`, `E 0 . ans ⏎`. Each prints its shift function at the top left (asin acos atan eˣ
