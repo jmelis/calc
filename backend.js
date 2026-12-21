@@ -99,7 +99,7 @@ class Backend {
     }
     this.ready = true;
     this.status(null);
-    this.emit({ type: "ready", catalog: started.catalog, names: started.names });
+    this.emit({ type: "ready", names: started.names });
     if (!this.running) this.flushPreview();
   }
 

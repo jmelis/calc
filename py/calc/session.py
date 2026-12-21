@@ -26,7 +26,6 @@ from sympy.matrices import MatrixBase
 from sympy.printing.latex import LatexPrinter
 
 from . import stats
-from .catalog import catalog_entries
 from .matrices import MAKERS, matrix_text
 from .parser import _GLOBALS, REFS_NAME, classify, is_statement, parse, to_python
 from .preview import _symbol, preview
@@ -61,6 +60,7 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 # Plain sympy, set up like isympy
 INIT = """
 from sympy import *
+from sympy.plotting import plot3d
 x, y, z, t = symbols('x y z t')
 k, m, n = symbols('k m n', integer=True)
 f, g, h = symbols('f g h', cls=Function)
@@ -152,7 +152,7 @@ class Session:
             return None
 
     def names(self):
-        """Names defined beyond plain sympy: the preview keeps them whole, and the function list shows the defined ones."""
+        """Names defined beyond plain sympy: the preview keeps them whole, and vars lists the defined ones."""
         variables, functions = [], []
         for name, value in self.ns.items():
             if name.startswith("_") or _GLOBALS.get(name) is value or isinstance(value, types.ModuleType):
@@ -161,9 +161,6 @@ class Session:
             (functions if is_function or isinstance(value, Lambda) else variables).append(name)
         defined = sorted(n for n in self.defined if n in self.ns)
         return {"variables": sorted(variables), "functions": sorted(functions), "defined": defined}
-
-    def catalog(self):
-        return catalog_entries()
 
     def state(self):
         """Variables, ans and $n values, pickled (what doesn't pickle is dropped)."""

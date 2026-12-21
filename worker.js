@@ -9,7 +9,7 @@
 
 const PYODIDE_VERSION = "314.0.7"; // ships sympy 1.14.0; keep pyproject.toml's dev pin in step
 const PYODIDE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
-const PY_FILES = ["__init__.py", "parser.py", "preview.py", "session.py", "catalog.py", "stats.py", "matrices.py"];
+const PY_FILES = ["__init__.py", "parser.py", "preview.py", "session.py", "stats.py", "matrices.py"];
 
 // SymPy and mpmath precompiled to bytecode by tools/build_bundle.py at deploy time:
 // imports ~5x faster than Pyodide's source packages. Without it (a checkout where it
@@ -47,7 +47,7 @@ from calc.session import Session, configure_matplotlib, warm_up_plotting
 def _start(state_b64):
     global session
     session = Session(base64.b64decode(state_b64) if state_b64 else None)
-    return json.dumps({"catalog": session.catalog(), "names": session.names()})
+    return json.dumps({"names": session.names()})
 
 def _call(method, args_json):
     return json.dumps(getattr(session, method)(*json.loads(args_json)))

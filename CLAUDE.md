@@ -44,22 +44,22 @@ index.html ─ app.js ──messages──▶ backend.js ──postMessage──
 
 | File | Role |
 | --- | --- |
-| `app.js` | The whole UI: the tape, the input (a `<textarea>` that wraps and grows), the preview, the keypad (`FUNCTION_KEYS`, `NUMBER_KEYS`), the numbered menus (`MENUS`) and the list of everything (`openAll`), keyboard handling |
+| `app.js` | The whole UI: the tape and its selection, the input (a `<textarea>` that wraps and grows), the preview, the menus, the keypad (`KEYS`, `LETTERS`), keyboard handling (`navigate`: what ▲ ▼ ◀ ▶ ⏎ esc do) |
+| `menus.js` | What the menu key lists: a tree of items (`[label, template, description]`) and submenus, edited by hand; JSON after `const MENU =`, which `tests/test_menus.py` checks (every function it types exists) |
 | `app.css` | Its look: graphite keys and an LCD, a 480px column on a big screen |
 | `backend.js` | Plays the part a server would: keeps the tape, saves it and the pickled variables in IndexedDB, runs and restarts the worker, defers previews while computing |
 | `worker.js` | Module worker: loads Pyodide and SymPy (with a byte-counted download for the progress bar), writes `py/calc/*.py` into Pyodide's filesystem, loads matplotlib on the first `plot` (or as soon as one is typed) |
 | `tools/build_bundle.py` | Builds `sympy-bytecode.zip` (SymPy and mpmath from the exact wheels Pyodide ships, compiled to sourceless bytecode, `-OO`; the worker puts it on `sys.path`, falling back to Pyodide's source packages without it) and `plot-bytecode.zip` (the same for matplotlib and its dependencies, as `__pycache__/*.pyc` unpacked over the installed packages) |
 | `py/calc/parser.py` | Calculator syntax → SymPy: `2x`, `sin x`, `^`, `5!`, `=` handling (assign / define / equation, also inside calls), `°`, `$n` |
 | `py/calc/preview.py` | Input → LaTeX by walking the AST of the transformed source. Never evaluates, so it's cheap and safe on every keystroke |
-| `py/calc/session.py` | The namespace and the API the worker calls: `run`, `preview`, `names`, `catalog`, `state`. Results (exact, and the decimal value when it says something new), Python fallback, stdout capture, plots as PNGs |
-| `py/calc/catalog.py` | What the function list shows: a curated list, grouped, each with an example |
+| `py/calc/session.py` | The namespace and the API the worker calls: `run`, `preview`, `names`, `state`. Results (exact, and the decimal value when it says something new), Python fallback, stdout capture, plots as PNGs |
 | `py/calc/matrices.py`, `stats.py` | `M[…]`/`V[…]` matrices and vectors; `mean`/`median`/`stdev`/…, distributions, `P`, `pdf`, `cdf` |
 
 ### Messages
 
 Page → backend: `eval`, `preview` (`typing`: start loading matplotlib if it plots), `interrupt`,
 `clear`, `reset`. Backend → page: `init` (the tape, before Python is up; again after `clear` and
-`reset`), `ready` (catalog, names), `pending`, `entry`, `preview`, `status` (text, and a
+`reset`), `ready` (names), `pending`, `entry`, `preview`, `status` (text, and a
 `fraction` while starting up). The backend `structuredClone`s what it emits.
 
 Worker requests are `{id, op, ...}` (`init`, `run`, `preview`), answered in arrival order, so
@@ -70,22 +70,29 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
 
 - **The screen**: the tape (each entry what was typed, typeset, then its result, big, with the
   decimal value under it when it says something new), the preview of the line being typed
-  (skipped for plain arithmetic, which typesets as typed), the input. A tap on anything in the
-  tape inserts it (in brackets after other text).
-- **The keypad**: one layout, as on a scientific calculator: small function keys (menu keys,
-  sin cos tan ln log √, x π e ^ x², brackets, ◀ ▶) over the number pad. A function key types
-  with the caret inside the brackets, around a selection. The menu keys (trig, calc, alg, num,
-  mat, stat) list more functions on the screen, numbered, as on a TI-84: a digit (on the keypad
-  or a keyboard) or a tap inserts one; `all` lists everything in `catalog.py`, grouped, with
-  examples. A menu's descriptions come from the catalog. `abc` (the phone's own keyboard; the input is otherwise
-  `inputmode="none"`, and while typing the keypad hides), ◀ ▶ ⌫ (repeat when held), C (clear the
-  line), ⏎. A function worth a key goes in a menu before it gets a key of its own. Keys act on release (iOS raises its keyboard only for a focus inside a tap) and never
-  take the focus from the input. `main` follows `visualViewport`, since iOS covers the page with
-  its keyboard instead of resizing it.
-- **Keyboard**: ⏎ evaluates (on an empty line: repeats the last entry), ↑ ↓ walk back through
-  what was typed (while the line is empty or one of those), Esc clears the line, Ctrl+C stops a
-  computation, `?` on an empty line opens the function list. An operator first continues from
-  `ans` (`--5` types `-5`).
+  (skipped for plain arithmetic, which typesets as typed), the input. Each of those is a cell
+  (`data-insert`): ▲ ▼ select one (▲ from the line takes the last, ▼ past the last is the line
+  again) and ⏎ inserts it, in brackets after other text, which is also how an earlier line is
+  recalled. A tap inserts one directly.
+- **The keypad**: 40 equal keys, five by eight, as on a scientific calculator: `shift alpha ▲
+  menu esc`, `vars ◀ ▼ ▶ ⌫`, `sin cos tan ln √`, `^ ( ) , ÷`, `x 7 8 9 ×`, `π 4 5 6 −`,
+  `= 1 2 3 +`, `E 0 . ans ⏎`. Each prints its shift function at the top left (asin acos atan eˣ
+  x², ! [ ] :, y, e, ∞, ⇤ ⇥) and its alpha letter at the top right (`LETTERS`: a–z from sin on,
+  then a space, `_` and `"`). Shift and alpha apply to the next key; alpha twice locks letters
+  (esc unlocks), shift before a letter makes it a capital. A function key types with the caret
+  inside the brackets, around a selection. Keys act as they're pressed (⌫ and the arrows repeat
+  while held) and never take the focus from the input, which is `inputmode="none"`: the
+  phone's own keyboard never comes up.
+- **Menus** (`menu`: `menus.js`; `vars`: `ans` and what's defined) are lists over the screen,
+  the current line in inverse video: ▲ ▼ move (round from the ends), ⏎ or ▶ picks, and the
+  first nine also by their digit (menu 2 2 is factor); the rest are reached only by ▲ ▼. A
+  submenu opens in its place (the title shows the path), esc or ◀ goes back up, and the menu's
+  key again closes it. Any other key closes it and does what it does. A function worth finding
+  goes in `menus.js`, with a line saying what it is.
+- **Keyboard**: the same as the keys (`navigate`): ↑ ↓ the tape or a menu, ⏎ inserts the selected
+  cell or evaluates (on an empty line: repeats the last entry), Esc closes a menu, lets go of
+  the selection or clears the line, digits pick in a menu, Ctrl+C stops a computation. An
+  operator first continues from `ans` (`--5` types `-5`).
 - **Interrupt** (the entry's *stop*, Ctrl+C) terminates the worker and starts a new one from the
   state saved after the last result; the entry shows `KeyboardInterrupt`. Interrupting Python in
   place needs SharedArrayBuffer, i.e. cross-origin isolation headers that GitHub Pages can't send.
@@ -123,8 +130,7 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   `index.html`.
 - `py/calc/` stays plain Python with no browser dependencies; test it natively. Anything Pyodide-
   specific belongs in `worker.js`.
-- A function worth finding goes in `catalog.py` (the list of everything), with an example; one
-  worth reaching quickly also in a menu (`MENUS` in app.js).
+- A function worth finding goes in `menus.js`; one used all the time may earn a key's shift.
 
 ## Versions
 
@@ -152,8 +158,8 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
 ## Testing in a browser
 
 `tests/ui.mjs` (run by `test_ui.py`) drives the page on an emulated iPhone with Playwright: taps
-on keys (`key(label)`), typing, the menus, the list of everything, a reload. Emulation has no system keyboard, so
-`abc` can only really be checked on a phone. The tape and variables live in that origin's
+on keys (`key(label)`: by what the key says), shift and alpha, the tape's selection, the menus
+and submenus, a reload. How it feels under a finger can only be checked on a phone. The tape and variables live in that origin's
 IndexedDB, so testing on the same host and port as the user's own session changes *their* tape:
 use a different port. To start clean, call `backend.stopWorker()` and delete the `calc`
 database, then reload.
