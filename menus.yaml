@@ -8,7 +8,7 @@
 #     ...
 #
 # The first nine of a menu are numbered, and a digit picks one (menu 2 2); the rest are
-# reached with ▲ ▼. Quote what isn't a plain word (anything with : # [ ] { } or a comma,
+# reached only with ▲ ▼, so past nine, make a submenu. Quote what isn't a plain word (anything with : # [ ] { } or a comma,
 # or starting with a digit or one of > ! * & |). tests/test_menus.py checks the file:
 # labels unique within a menu, and every function it types exists.
 
@@ -17,78 +17,99 @@ calc:
   integrate: { type: "integrate(|, x)", about: "Integral" }
   integrate a…b: { type: "integrate(|, (x, 0, 1))", about: "Definite integral, from a to b" }
   limit: { type: "limit(|, x, 0)", about: "Limit as x → a" }
+  series: { type: "series(|, x, 0, 6)", about: "Taylor series around a, up to order n" }
   summation: { type: "summation(|, (k, 1, n))", about: "Sum for k from a to b" }
   product: { type: "product(|, (k, 1, n))", about: "Product for k from a to b" }
-  series: { type: "series(|, x, 0, 6)", about: "Taylor series around a, up to order n" }
   dsolve: { type: "dsolve(|, f(x))", about: "Solve a differential equation for f(x)" }
-  Derivative: { type: "Derivative(|, x)", about: "A derivative left uncomputed (.doit() computes it)" }
-  Integral: { type: "Integral(|, x)", about: "An integral left uncomputed (.doit() computes it)" }
+  unevaluated:
+    Derivative: { type: "Derivative(|, x)", about: "A derivative, shown and not computed" }
+    Integral: { type: "Integral(|, x)", about: "An integral, shown and not computed" }
+    Sum: { type: "Sum(|, (k, 1, n))", about: "A sum, shown and not computed" }
+    Product: { type: "Product(|, (k, 1, n))", about: "A product, shown and not computed" }
+    Limit: { type: "Limit(|, x, 0)", about: "A limit, shown and not computed" }
+    doit: { type: ".doit()", about: "Compute it: ans.doit()" }
 alg:
   solve: { type: "solve(|, x)", about: "Solve for x: an equation, or an expression = 0" }
   factor: { type: "factor(|)", about: "Factor" }
   expand: { type: "expand(|)", about: "Expand products and powers" }
   simplify: { type: "simplify(|)", about: "Simplify" }
   subs: { type: ".subs(x, |)", about: "Put a value in for x" }
-  apart: { type: "apart(|)", about: "Partial fractions" }
-  together: { type: "together(|)", about: "Over a common denominator" }
-  cancel: { type: "cancel(|)", about: "Cancel common factors" }
-  nsolve: { type: "nsolve(|, x, 1)", about: "A root, numerically, near a starting point" }
-  linsolve: { type: "linsolve([|], [x, y])", about: "Solve a system of linear equations" }
-  solveset: { type: "solveset(|, x, Reals)", about: "Solve, as a set, in a domain" }
-  roots: { type: "roots(|)", about: "A polynomial's roots, with their multiplicities" }
   collect: { type: "collect(|, x)", about: "Collect the powers of x" }
-  nsimplify: { type: "nsimplify(|)", about: "An exact number for a decimal" }
-  Eq: { type: "Eq(|, )", about: "An equation" }
+  fractions:
+    apart: { type: "apart(|)", about: "Partial fractions" }
+    together: { type: "together(|)", about: "Over a common denominator" }
+    cancel: { type: "cancel(|)", about: "Cancel common factors" }
+  solvers:
+    solveset: { type: "solveset(|, x, Reals)", about: "Solve, as a set, in a domain" }
+    linsolve: { type: "linsolve([|], [x, y])", about: "Solve a system of linear equations" }
+    nonlinsolve: { type: "nonlinsolve([|], [x, y])", about: "Solve a system of equations" }
+    nsolve: { type: "nsolve(|, x, 1)", about: "A root, numerically, near a starting point" }
+    roots: { type: "roots(|)", about: "A polynomial's roots, with their multiplicities" }
+  relations:
+    Eq: { type: "Eq(|, )", about: "An equation (= makes one too)" }
+    "<": { type: "<", about: "Less than" }
+    ">": { type: ">", about: "Greater than" }
+    ≤: { type: "<=", about: "Less than or equal" }
+    ≥: { type: ">=", about: "Greater than or equal" }
+    ≠: { type: "!=", about: "Not equal" }
+    "==": { type: "==", about: "Equal (true or false; = makes an equation)" }
+    Piecewise: { type: "Piecewise((|, x > 0), (-x, True))", about: "A function by cases" }
 trig:
-  sinh: { type: "sinh(|)", about: "Hyperbolic sine" }
-  cosh: { type: "cosh(|)", about: "Hyperbolic cosine" }
-  tanh: { type: "tanh(|)", about: "Hyperbolic tangent" }
-  asinh: { type: "asinh(|)", about: "Inverse hyperbolic sine" }
-  acosh: { type: "acosh(|)", about: "Inverse hyperbolic cosine" }
-  atanh: { type: "atanh(|)", about: "Inverse hyperbolic tangent" }
   °: { type: "°", about: "Degrees: sin(30°)" }
   deg: { type: "deg(|)", about: "Radians to degrees" }
   rad: { type: "rad(|)", about: "Degrees to radians" }
+  hyper:
+    sinh: { type: "sinh(|)", about: "Hyperbolic sine" }
+    cosh: { type: "cosh(|)", about: "Hyperbolic cosine" }
+    tanh: { type: "tanh(|)", about: "Hyperbolic tangent" }
+    asinh: { type: "asinh(|)", about: "Inverse hyperbolic sine" }
+    acosh: { type: "acosh(|)", about: "Inverse hyperbolic cosine" }
+    atanh: { type: "atanh(|)", about: "Inverse hyperbolic tangent" }
   atan2: { type: "atan2(|, )", about: "The angle of the point (x, y): atan2(y, x)" }
-  sec: { type: "sec(|)", about: "Secant" }
-  csc: { type: "csc(|)", about: "Cosecant" }
-  cot: { type: "cot(|)", about: "Cotangent" }
+  sec csc cot:
+    sec: { type: "sec(|)", about: "Secant" }
+    csc: { type: "csc(|)", about: "Cosecant" }
+    cot: { type: "cot(|)", about: "Cotangent" }
   trigsimp: { type: "trigsimp(|)", about: "Simplify trigonometric expressions" }
   expand_trig: { type: "expand_trig(|)", about: "sin(2x) as 2 sin(x) cos(x), and so on" }
 num:
   abs: { type: "abs(|)", about: "Absolute value" }
-  n!: { type: "factorial(|)", about: "Factorial" }
-  log₁₀: { type: "log(|, 10)", about: "Logarithm in base 10" }
-  log_b: { type: "log(|, 2)", about: "Logarithm in another base: log(8, 2) is 3" }
   round: { type: "round(|, 2)", about: "Round to some decimals" }
-  gcd: { type: "gcd(|, )", about: "Greatest common divisor" }
-  lcm: { type: "lcm(|, )", about: "Least common multiple" }
-  binomial: { type: "binomial(|, )", about: "n choose k" }
-  Mod: { type: "Mod(|, )", about: "Remainder: Mod(17, 5) is 2" }
   floor: { type: "floor(|)", about: "Round down" }
   ceiling: { type: "ceiling(|)", about: "Round up" }
-  isprime: { type: "isprime(|)", about: "Whether it's prime" }
-  factorint: { type: "factorint(|)", about: "Prime factors, with their powers" }
-  divisors: { type: "divisors(|)", about: "All divisors" }
-  prime: { type: "prime(|)", about: "The n-th prime" }
   N: { type: "N(|, 30)", about: "A decimal value, with as many digits as asked" }
+  nsimplify: { type: "nsimplify(|)", about: "An exact number for a decimal" }
+  log₁₀: { type: "log(|, 10)", about: "Logarithm in base 10" }
+  log_b: { type: "log(|, 2)", about: "Logarithm in another base: log(8, 2) is 3" }
+  integers:
+    Mod: { type: "Mod(|, )", about: "Remainder: Mod(17, 5) is 2" }
+    gcd: { type: "gcd(|, )", about: "Greatest common divisor" }
+    lcm: { type: "lcm(|, )", about: "Least common multiple" }
+    n!: { type: "factorial(|)", about: "Factorial" }
+    binomial: { type: "binomial(|, )", about: "n choose k" }
+    isprime: { type: "isprime(|)", about: "Whether it's prime" }
+    factorint: { type: "factorint(|)", about: "Prime factors, with their powers" }
+    divisors: { type: "divisors(|)", about: "All divisors" }
+    prime: { type: "prime(|)", about: "The n-th prime" }
 matrix:
   "M[…]": { type: "M[|]", about: "A matrix: M[1, 2] a row, M[[1, 2], [3, 4]] rows" }
   "V[…]": { type: "V[|]", about: "A column vector: V[1, 2, 3]" }
   det: { type: "det(|)", about: "Determinant" }
   inverse: { type: ".inv()", about: "Inverse (A^-1 works too)" }
-  transpose: { type: ".T", about: "Transpose" }
-  eye: { type: "eye(|)", about: "Identity matrix, n by n" }
+  T: { type: ".T", about: "Transpose" }
   dot: { type: ".dot(|)", about: "Dot product: u.dot(v)" }
   cross: { type: ".cross(|)", about: "Cross product: u.cross(v)" }
-  eigenvals: { type: ".eigenvals()", about: "Eigenvalues, with multiplicities" }
-  eigenvects: { type: ".eigenvects()", about: "Eigenvectors" }
-  rref: { type: ".rref()", about: "Reduced row echelon form" }
-  rank: { type: ".rank()", about: "Rank" }
-  nullspace: { type: ".nullspace()", about: "A basis of the null space" }
-  norm: { type: ".norm()", about: "A vector's length" }
-  zeros: { type: "zeros(|, )", about: "A matrix of zeros, n by m" }
-  ones: { type: "ones(|, )", about: "A matrix of ones, n by m" }
+  analysis:
+    eigenvals: { type: ".eigenvals()", about: "Eigenvalues, with multiplicities" }
+    eigenvects: { type: ".eigenvects()", about: "Eigenvectors" }
+    rank: { type: ".rank()", about: "Rank" }
+    rref: { type: ".rref()", about: "Reduced row echelon form" }
+    nullspace: { type: ".nullspace()", about: "A basis of the null space" }
+    norm: { type: ".norm()", about: "A vector's length" }
+  build:
+    I: { type: "eye(|)", about: "Identity matrix, n by n" }
+    zeros: { type: "zeros(|, )", about: "A matrix of zeros, n by m" }
+    ones: { type: "ones(|, )", about: "A matrix of ones, n by m" }
 stat:
   mean: { type: "mean([|])", about: "Mean; of a random variable, its expectation" }
   median: { type: "median([|])", about: "Median" }
@@ -96,21 +117,24 @@ stat:
   variance: { type: "variance([|])", about: "Sample variance (n − 1)" }
   pstdev: { type: "pstdev([|])", about: "Population standard deviation (n)" }
   pvariance: { type: "pvariance([|])", about: "Population variance (n)" }
-  sum: { type: "sum([|])", about: "Sum of a list" }
-  min: { type: "min([|])", about: "Smallest" }
-  distributions:
+  lists:
+    "[…]": { type: "[|]", about: "A list" }
+    for: { type: "[k^2 for k in range(|)]", about: "A list from a formula" }
+    sum: { type: "sum([|])", about: "Sum of a list" }
+    min: { type: "min([|])", about: "Smallest" }
+    max: { type: "max([|])", about: "Largest" }
+    sorted: { type: "sorted([|])", about: "In order" }
+    len: { type: "len([|])", about: "How many" }
+  probability:
     Normal: { type: 'Normal("X", |, 1)', about: "Normal: mean μ, standard deviation σ" }
     Binomial: { type: 'Binomial("X", |, 1/2)', about: "Successes in n trials of probability p" }
     Poisson: { type: 'Poisson("X", |)', about: "Poisson, of mean λ" }
-    Geometric: { type: 'Geometric("X", |)', about: "Trials up to the first success, of probability p" }
-    Exponential: { type: 'Exponential("X", |)', about: "Exponential, of rate λ" }
     Uniform: { type: 'Uniform("X", |, 1)', about: "Uniform on [a, b]" }
-    Bernoulli: { type: 'Bernoulli("X", |)', about: "1 with probability p, else 0" }
+    Exponential: { type: 'Exponential("X", |)', about: "Exponential, of rate λ" }
+    Geometric: { type: 'Geometric("X", |)', about: "Trials up to the first success, of probability p" }
     P: { type: "P(|)", about: "Probability of a condition: P(X > 2)" }
     pdf: { type: "pdf(|, )", about: "P(X = x), or the density at x" }
     cdf: { type: "cdf(|, )", about: "P(X ≤ x)" }
-  max: { type: "max([|])", about: "Largest" }
-  sorted: { type: "sorted([|])", about: "In order" }
 plot:
   plot: { type: "plot(|, (x, -5, 5))", about: "Plot functions of x" }
   plot_parametric: { type: "plot_parametric((cos(t), sin(t)), (t, 0, 2pi))", about: "Plot a curve (x(t), y(t))" }
@@ -119,14 +143,6 @@ plot:
   plt.plot: { type: "plt.plot([|], [])", about: "Plot data: xs, then ys (matplotlib)" }
   plt.scatter: { type: "plt.scatter([|], [])", about: "Points: xs, then ys (matplotlib)" }
   plt.hist: { type: "plt.hist([|])", about: "A histogram (matplotlib)" }
-test:
-  "<": { type: "<", about: "Less than" }
-  ">": { type: ">", about: "Greater than" }
-  ≤: { type: "<=", about: "Less than or equal" }
-  ≥: { type: ">=", about: "Greater than or equal" }
-  ≠: { type: "!=", about: "Not equal" }
-  "==": { type: "==", about: "Equal (true or false; = makes an equation)" }
-  Piecewise: { type: "Piecewise((|, x > 0), (-x, True))", about: "A function by cases" }
 complex:
   i: { type: "I", about: "The imaginary unit" }
   re: { type: "re(|)", about: "Real part" }
@@ -134,15 +150,12 @@ complex:
   abs: { type: "abs(|)", about: "Modulus" }
   arg: { type: "arg(|)", about: "Argument (angle)" }
   conjugate: { type: "conjugate(|)", about: "Complex conjugate" }
-typing:
+more:
   $n: { type: "$|", about: "The result of entry n: $3 + 1" }
   a = …: { type: "a = |", about: "Give a value a name" }
   f(x) = …: { type: "f(x) = |", about: "Define a function" }
   x y: { type: "x y", about: "A space multiplies: xy is one name" }
   "1E3": { type: "E", about: "Times a power of ten: 6.02E23" }
   oo: { type: "oo", about: "Infinity" }
-  "[…]": { type: "[|]", about: "A list" }
-  for: { type: "[k^2 for k in range(|)]", about: "A list from a formula" }
-tape:
   clear: { type: ":clear", about: "Empty the tape (the variables stay)" }
   reset: { type: ":reset", about: "Empty the tape and forget the variables" }

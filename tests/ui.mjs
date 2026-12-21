@@ -95,18 +95,18 @@ await keys("alpha", "alpha", "7", "6", "7", "esc", "7");
 check((await line()) === "lsl7", "alpha alpha locks until esc", await line());
 await key("esc");
 
-// menus: a digit picks; ▲ ▼ ⏎; the tenth on and only by arrows; submenus; esc goes up
+// menus: a digit picks; ▲ ▼ ⏎ (round from the ends); submenus; esc goes up
 await keys("menu", "2", "2");
 check((await line()) === "factor()", "menu 2 2", await line());
 await key("esc");
 await keys("menu", "▼", "⏎", "▼", "▼", "⏎");
 check((await line()) === "expand()", "menu ▼ ⏎ ▼ ▼ ⏎", await line());
 await key("esc");
-await keys("menu", "2", "▲", "⏎");
-check((await line()) === "Eq(, )", "▲ round to the last, unnumbered", await line());
+await keys("menu", "2", "▲", "⏎", "⏎");
+check((await line()) === "Eq(, )", "▲ round to the last, a submenu", await line());
 await key("esc");
-await keys("menu", "6", "9");
-check((await menuTitle()) === "menu › stat › distributions", "a submenu", await menuTitle());
+await keys("menu", "6", "8");
+check((await menuTitle()) === "menu › stat › probability", "a submenu", await menuTitle());
 await key("1");
 check((await line()) === 'Normal("X", , 1)', "an item in a submenu", await line());
 await key("esc");
