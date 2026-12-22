@@ -14,7 +14,7 @@
 
   --body: #2a2c30;
   --bezel: #18191c;
-  --lcd: #c9cdc0;
+  --lcd: #d5d9cd;
   --ink: #23281f;
   --ink-soft: #4c5446;
   --rule: rgba(35, 40, 31, 0.16);
@@ -53,7 +53,7 @@
 /* black, a metal frame, gold and blue */
 [data-theme="packhard"] {
   --body: #1f1e1d; --bezel: #a89f8c;
-  --lcd: #bcc2ae; --ink: #1b1d17; --ink-soft: #444a3c;
+  --lcd: #cad0bd; --ink: #1b1d17; --ink-soft: #444a3c;
   --key: #33312f; --key-text: #f1eee6; --fn: #33312f; --op: #33312f; --enter: #33312f;
   --digit: #33312f; --digit-text: #f1eee6;
   --second: #dba13a; --second-dark: #dba13a; --letter: #7fb2dc; --letter-dark: #7fb2dc;
@@ -61,8 +61,8 @@
 }
 /* black keys, white digits, grey operators, blue and green */
 [data-theme="tejas"] {
-  --body: #23272f; --bezel: #0f1115;
-  --lcd: #c0cbb4; --ink: #1a2119; --ink-soft: #435041;
+  --body: #434b5a; --bezel: #15171b;
+  --lcd: #cdd7c2; --ink: #1a2119; --ink-soft: #435041;
   --key: #15171b; --key-text: #f3f4f6; --fn: #15171b;
   --op: #a4aab3; --op-text: #101215; --op-letter: #11450a;
   --enter: #a4aab3; --enter-text: #101215; --enter-second: #0a3a63;
@@ -72,7 +72,7 @@
 /* slate, light digits and operators, orange esc and ⌫, gold and red */
 [data-theme="casino"] {
   --body: #4b515b; --bezel: #22252a;
-  --lcd: #c5d0c8; --ink: #18201d; --ink-soft: #43504a;
+  --lcd: #d2dcd5; --ink: #18201d; --ink-soft: #43504a;
   --key: #25282d; --key-text: #f4f4f2; --fn: #25282d;
   --op: #dfe2e5; --op-text: #17191c; --op-letter: #b3221e;
   --enter: #dfe2e5; --enter-text: #17191c; --enter-second: #7d5900;

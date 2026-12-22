@@ -223,7 +223,7 @@ const look = () => page.evaluate(() => [document.documentElement.dataset.theme, 
 check((await look()) === "graphite rgb(42, 44, 48) #2a2c30", "graphite to start with", await look());
 await page.evaluate(() => openMenuAt("more", "themes"));
 await keys("4", "3");
-check((await look()) === "tejas rgb(35, 39, 47) #23272f", "a theme picked", await look());
+check((await look()) === "tejas rgb(67, 75, 90) #434b5a", "a theme picked", await look());
 check((await menuTitle()) === "menu › more › themes", "themes stay open", await menuTitle());
 check((await page.locator("#menu .row.on").textContent()).includes("✓"), "the theme in use is ticked", await page.locator("#menu .row.on").textContent());
 await keys("esc", "esc", "esc");
@@ -264,7 +264,7 @@ check(/KeyboardInterrupt/.test((await last()).error), "esc stops a computation",
 await page.waitForFunction(() => backend.ready, null, { timeout: 120000 });
 await page.reload();
 await page.waitForFunction(() => backend.ready, null, { timeout: 120000 });
-check((await look()) === "tejas rgb(35, 39, 47) #23272f", "the theme survives a reload", await look());
+check((await look()) === "tejas rgb(67, 75, 90) #434b5a", "the theme survives a reload", await look());
 await page.keyboard.type("a * 6");
 await page.keyboard.press("Enter");
 await settled();
