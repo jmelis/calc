@@ -136,7 +136,8 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   session was told to develop on; don't open PRs for this project.
 - No build step, no framework, no npm dependencies: plain scripts loaded by `index.html`.
   Third-party code comes from jsDelivr with exact versions: Pyodide in `worker.js`, KaTeX and
-  js-yaml in `index.html`.
+  js-yaml in `index.html`, the screen's font (Share Tech Mono) in `app.css`, which
+  KaTeX's math uses too, falling back to KaTeX's own for what it lacks (π, ≈, √).
 - `py/calc/` stays plain Python with no browser dependencies; test it natively. Anything Pyodide-
   specific belongs in `worker.js`.
 - A function worth finding goes in `menus.yaml`; one used all the time may earn a key's shift.

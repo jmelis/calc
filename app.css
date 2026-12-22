@@ -1,8 +1,15 @@
 /* A screen over a keypad: graphite keys and an LCD, the same by day and by night. On a
    big screen, a calculator-shaped column in the middle. */
 
+/* the screen's font, a calculator's: squarish, every digit as wide */
+@font-face {
+  font-family: "Share Tech Mono";
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource/share-tech-mono@5.3.1/files/share-tech-mono-latin-400-normal.woff2") format("woff2");
+  font-display: swap;
+}
+
 :root {
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --mono: "Share Tech Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --body: #2a2c30;
@@ -121,6 +128,9 @@ main {
   overflow-y: hidden;
   scrollbar-width: none;
 }
+/* math in the screen's font too; what it lacks (π, ≈, √, tall brackets) stays KaTeX's */
+.katex { font-family: "Share Tech Mono", KaTeX_Main, serif; }
+.katex .mathnormal, .katex .mathit { font-family: "Share Tech Mono", KaTeX_Math, serif; font-style: normal; }
 .value { padding: 8px 0 4px; }
 /* the decimal value: smaller and lighter, under the exact one */
 .decimal { padding: 4px 0; font-size: 13px; color: var(--ink-soft); }
@@ -182,7 +192,7 @@ main {
   color: var(--ink);
   caret-color: var(--ink);
   font-family: var(--mono);
-  font-size: 20px; /* 16px at least, or iOS zooms in */
+  font-size: 22px; /* 16px at least, or iOS zooms in */
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
