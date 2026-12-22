@@ -6,6 +6,8 @@
        Android the system keyboard shrinks the page instead of covering it -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#2a2c30">
+  <!-- the theme picked (app.js's setTheme), before anything shows -->
+  <script>document.documentElement.dataset.theme = localStorage.getItem("calc.theme") ?? "graphite";</script>
   <title>SymPy Calc</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23c2410c'/><text x='32' y='46' text-anchor='middle' font-family='Georgia,serif' font-size='38' fill='white'>2π</text></svg>">
   <!-- Add to Home Screen (iOS, Android): runs on its own, without the browser around it.

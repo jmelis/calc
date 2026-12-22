@@ -46,7 +46,7 @@ index.html ─ app.js ──messages──▶ backend.js ──postMessage──
 | --- | --- |
 | `app.js` | The whole UI: the tape and its selection, the input (a `<textarea>` that wraps and grows), the preview, the menus, the keypad (`KEYS`, `LETTERS`), keyboard handling (`navigate`: what ▲ ▼ ◀ ▶ ⏎ esc do) |
 | `menus.yaml` | What the menu key lists, in order, edited by hand: an item a line (`label: { type: "…", about: "…" }`), a nested map a submenu. app.js fetches it (stamped like the scripts) and reads it with js-yaml, showing what's wrong with a broken edit in the menu; `tests/test_menus.py` checks it (every function it types exists) |
-| `app.css` | Its look: graphite keys and an LCD, a 480px column on a big screen |
+| `app.css` | Its look: keys and an LCD in the theme's colours, a 480px column on a big screen |
 | `backend.js` | Plays the part a server would: keeps the tape, saves it and the pickled variables in IndexedDB, runs and restarts the worker, defers previews while computing |
 | `worker.js` | Module worker: loads Pyodide and SymPy (with a byte-counted download for the progress bar), writes `py/calc/*.py` into Pyodide's filesystem, loads matplotlib on the first `plot` (or as soon as one is typed) |
 | `tools/build_bundle.py` | Builds `sympy-bytecode.zip` (SymPy and mpmath from the exact wheels Pyodide ships, compiled to sourceless bytecode, `-OO`; the worker puts it on `sys.path`, falling back to Pyodide's source packages without it) and `plot-bytecode.zip` (the same for matplotlib and its dependencies, as `__pycache__/*.pyc` unpacked over the installed packages) |
@@ -91,6 +91,10 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
   where it was left (`lastMenu`); pressed again it goes to the top, and at the top closes it.
   Any other key closes it and does what it does. A function worth finding
   goes in `menus.yaml`, with a line saying what it is.
+- **Themes** (menu › more › themes) are blocks of colours in `app.css` (`[data-theme="…"]` over
+  `:root`'s, which are graphite's), listed in `menus.yaml` as `{ theme: "…" }`; a new one needs
+  just those two. Picking one leaves the menu open. The choice is in localStorage (`calc.theme`),
+  not IndexedDB, so that `index.html` can set it before the page first shows.
 - **Keyboard**: the same as the keys (`navigate`): ↑ ↓ the tape or a menu, ⏎ inserts the selected
   cell or evaluates (on an empty line: repeats the last entry), Esc stops a computation,
   closes a menu, lets go of the selection or clears the line, digits pick in a menu. The

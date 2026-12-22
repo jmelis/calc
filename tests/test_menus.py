@@ -13,11 +13,17 @@ MENU = yaml.safe_load((ROOT / "menus.yaml").read_text())
 
 
 def is_item(value):
-    return isinstance(value, str) or (isinstance(value, dict) and "type" in value)
+    return isinstance(value, str) or (isinstance(value, dict) and ("type" in value or is_theme(value)))
+
+
+def is_theme(value):
+    return isinstance(value, dict) and isinstance(value.get("theme"), str)
 
 
 def items(menu, path=()):
     for label, value in menu.items():
+        if is_theme(value):
+            continue
         if is_item(value):
             yield (*path, label), value if isinstance(value, str) else value["type"]
         else:
@@ -34,6 +40,8 @@ def test_menus_are_well_formed():
             assert isinstance(label, str) and not label.isdigit(), label
             if isinstance(value, str):
                 assert value.count("|") <= 1, (label, value)
+            elif is_theme(value):
+                assert set(value) <= {"theme", "about"}, (label, value)
             elif is_item(value):
                 assert set(value) <= {"type", "about"}, (label, value)
                 assert all(isinstance(part, str) for part in value.values()), (label, value)
@@ -55,3 +63,10 @@ def test_what_menus_type_exists():
             assert name in ns or hasattr(builtins, name), (path, name)
         if method := re.match(r"\.(\w+)", template):
             assert hasattr(ns["M"][[1, 2], [3, 4]], method[1]) or hasattr(ns["V"][1, 2, 3], method[1]), (path, method[1])
+
+
+def test_themes_are_the_ones_app_css_has():
+    """graphite is :root's own colours; every other theme has its block."""
+    css = (ROOT / "app.css").read_text()
+    listed = [value["theme"] for value in MENU["more"]["themes"].values()]
+    assert sorted(listed) == sorted(["graphite", *re.findall(r'^\[data-theme="(\w+)"\]', css, re.M)])

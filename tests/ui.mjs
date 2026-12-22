@@ -218,6 +218,16 @@ check((await line()) === "", "a note types nothing", await line());
 await keys("esc", "esc", "esc", "esc");
 check((await menuTitle()) === null, "esc all the way out", await menuTitle());
 
+// a theme shows as it's picked, with the menu still open to try another; a reload (below) keeps it
+const look = () => page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, document.querySelector("meta[name=theme-color]").content].join(" "));
+check((await look()) === "graphite rgb(42, 44, 48) #2a2c30", "graphite to start with", await look());
+await page.evaluate(() => openMenuAt("more", "themes"));
+await keys("4", "3");
+check((await look()) === "tejas rgb(35, 39, 47) #23272f", "a theme picked", await look());
+check((await menuTitle()) === "menu › more › themes", "themes stay open", await menuTitle());
+check((await page.locator("#menu .row.on").textContent()).includes("✓"), "the theme in use is ticked", await page.locator("#menu .row.on").textContent());
+await keys("esc", "esc", "esc");
+
 // vars lists what's defined; a reload keeps the tape and the variables
 await page.keyboard.type("a = 7");
 await page.keyboard.press("Enter");
@@ -254,6 +264,7 @@ check(/KeyboardInterrupt/.test((await last()).error), "esc stops a computation",
 await page.waitForFunction(() => backend.ready, null, { timeout: 120000 });
 await page.reload();
 await page.waitForFunction(() => backend.ready, null, { timeout: 120000 });
+check((await look()) === "tejas rgb(35, 39, 47) #23272f", "the theme survives a reload", await look());
 await page.keyboard.type("a * 6");
 await page.keyboard.press("Enter");
 await settled();

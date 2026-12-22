@@ -336,7 +336,7 @@ function onPreview({ seq, latex }) {
 // A list over the screen, one line an item, the one ▲ ▼ are on highlighted: ⏎ (or ▶) picks it,
 // and the first nine also by their digit. An item types its template; a submenu opens in its
 // place, and esc (or ◀) goes back up. menu shows menus.yaml; vars what's defined. An item is
-// [label, template, what it is], a submenu [label, [items]].
+// [label, template, what it is], a submenu [label, [items]], a theme [label, { theme }, what it is].
 
 let MENU = null; // menus.yaml, once read
 
@@ -354,13 +354,14 @@ async function loadMenus() {
   }
 }
 
-// YAML's maps, in the file's order: a string is an item's template, {type, about} an item, and
-// any other map a submenu
+// YAML's maps, in the file's order: a string is an item's template, {type, about} an item,
+// {theme, about} a theme, and any other map a submenu
 function menuItems(map, path = "") {
   return Object.entries(map).map(([label, value]) => {
     const where = `${path}${label}`;
     if (typeof value === "string") return [label, value, ""];
     if (!value || typeof value !== "object") throw new Error(`${where}: what it types, in quotes, or a submenu`);
+    if (typeof value.theme === "string") return [label, { theme: value.theme }, value.about ?? ""];
     if (!("type" in value)) return [label, menuItems(value, `${where} › `)];
     const { type, about = "", ...rest } = value;
     // unquoted, a comma in diff(|, x) splits it in two
@@ -442,6 +443,10 @@ function menuPick(i) {
     renderMenu();
     return;
   }
+  if (what.theme) {
+    setTheme(what.theme);
+    return renderMenu(); // open still, to try another
+  }
   if (!what) return renderMenu(); // a note (keys): nothing to type, so the menu stays
   closeMenu();
   insert(what);
@@ -451,6 +456,7 @@ function renderMenu() {
   const level = state.menu.at(-1);
   const list = el("div", "list");
   level.items.forEach(([label, what, summary], i) => {
+    if (what.theme && what.theme === document.documentElement.dataset.theme) summary = `✓ ${summary}`;
     const row = el("div", i === level.index ? "row on" : "row");
     const submenu = Array.isArray(what);
     row.append(el("span", "n", i < 9 ? String(i + 1) : ""), el("span", "label", label), el("span", "summary", submenu ? "›" : summary));
@@ -464,6 +470,20 @@ function renderMenu() {
   list.children[level.index]?.scrollIntoView({ block: "nearest" });
   for (const button of keypadEl.querySelectorAll(".key")) button.classList.toggle("open", keyOf.get(button).menu === state.menu[0].label);
 }
+
+// A theme is a block of colours in app.css. It's kept in localStorage, which index.html can read
+// before the page first shows
+function setTheme(name) {
+  document.documentElement.dataset.theme = name;
+  localStorage.setItem("calc.theme", name);
+  themeBrowser();
+}
+
+// the browser's own bars (and a phone's status bar) in the theme's colour
+function themeBrowser() {
+  document.querySelector("meta[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--body").trim();
+}
+themeBrowser();
 
 // --- ▲ ▼ ◀ ▶ ⏎ esc, from the keypad or a keyboard ----------------------------------------------
 
@@ -584,13 +604,13 @@ const KEYS = [
   { label: "alpha", run: () => setAlpha({ null: "once", once: "lock", lock: null }[state.alpha]), modifier: true, kind: "alpha" },
   nav("▲", "up"),
   { label: "menu", menu: "menu", kind: "fn" },
-  { label: "esc", nav: "esc", kind: "fn" },
+  { label: "esc", nav: "esc", kind: "fn cancel" },
 
   { label: "vars", menu: "vars", kind: "fn" },
   nav("◀", "left", { label: "⇤", nav: "home" }),
   nav("▼", "down"),
   nav("▶", "right", { label: "⇥", nav: "end" }),
-  { label: "⌫", run: backspace, repeat: true, kind: "fn" },
+  { label: "⌫", run: backspace, repeat: true, kind: "fn cancel" },
 
   key("sin", "sin(|)", typed("asin", "asin(|)"), "word"),
   key("cos", "cos(|)", typed("acos", "acos(|)"), "word"),

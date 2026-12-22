@@ -1,5 +1,5 @@
-/* A screen over a keypad: graphite keys and an LCD, the same by day and by night. On a
-   big screen, a calculator-shaped column in the middle. */
+/* A screen over a keypad, the same by day and by night: graphite, or another of the themes
+   below. On a big screen, a calculator-shaped column in the middle. */
 
 /* the screen's font, a calculator's: squarish, every digit as wide */
 @font-face {
@@ -28,16 +28,57 @@
   --digit-text: #1c1d1f;
   --op: #45484f;
   --enter: #c2410c;
-  --press: rgba(255, 255, 255, 0.12);
 
   --key-h: clamp(36px, 5.1dvh, 46px);
   --second: #e8955f; /* shift's functions, printed over the keys */
   --second-dark: #b5470f;
   --letter: #9ab7cb; /* alpha's letters */
   --letter-dark: #4d6f86;
+  /* what only some themes set apart */
+  --op-text: var(--key-text);
+  --op-letter: var(--letter);
+  --enter-text: var(--key-text);
+  --enter-second: var(--second);
+  --cancel: var(--fn); /* esc and ⌫ */
+  --cancel-text: var(--key-text);
+  --open: var(--digit); /* the key of the menu that's open */
+  --open-text: var(--digit-text);
   --gap: 6px;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* --- themes: menu › more › themes (menus.yaml) lists them by name --------------------------- */
+
+/* black, a metal frame, gold and blue */
+[data-theme="packhard"] {
+  --body: #1f1e1d; --bezel: #a89f8c;
+  --lcd: #bcc2ae; --ink: #1b1d17; --ink-soft: #444a3c;
+  --key: #33312f; --key-text: #f1eee6; --fn: #33312f; --op: #33312f; --enter: #33312f;
+  --digit: #33312f; --digit-text: #f1eee6;
+  --second: #dba13a; --second-dark: #dba13a; --letter: #7fb2dc; --letter-dark: #7fb2dc;
+  --open: #f1eee6; --open-text: #1f1e1d;
+}
+/* black keys, white digits, grey operators, blue and green */
+[data-theme="tejas"] {
+  --body: #23272f; --bezel: #0f1115;
+  --lcd: #c0cbb4; --ink: #1a2119; --ink-soft: #435041;
+  --key: #15171b; --key-text: #f3f4f6; --fn: #15171b;
+  --op: #a4aab3; --op-text: #101215; --op-letter: #11450a;
+  --enter: #a4aab3; --enter-text: #101215; --enter-second: #0a3a63;
+  --digit: #eceef0; --digit-text: #15171b;
+  --second: #6db3ea; --second-dark: #1766a6; --letter: #7cc66a; --letter-dark: #2d7423;
+}
+/* slate, light digits and operators, orange esc and ⌫, gold and red */
+[data-theme="casino"] {
+  --body: #4b515b; --bezel: #22252a;
+  --lcd: #c5d0c8; --ink: #18201d; --ink-soft: #43504a;
+  --key: #25282d; --key-text: #f4f4f2; --fn: #25282d;
+  --op: #dfe2e5; --op-text: #17191c; --op-letter: #b3221e;
+  --enter: #dfe2e5; --enter-text: #17191c; --enter-second: #7d5900;
+  --digit: #dfe2e5; --digit-text: #17191c;
+  --second: #f0bd3c; --second-dark: #7d5900; --letter: #ff8b85; --letter-dark: #b3221e;
+  --cancel: #e0702a; --cancel-text: #1c0d03;
 }
 
 * { box-sizing: border-box; }
@@ -271,14 +312,16 @@ main {
 .key.word { font-size: 17px; }
 .key.word .main { top: 5px; } /* clear of asin, acos, atan */
 .key.digit { background: var(--digit); color: var(--digit-text); font-size: 22px; }
-.key.op { background: var(--op); font-size: 24px; }
+.key.op { background: var(--op); color: var(--op-text); font-size: 24px; }
+.key.op .letter { color: var(--op-letter); }
 .key.var .main { font: italic 22px Georgia, "Times New Roman", serif; }
-.key.enter { background: var(--enter); font-size: 22px; }
+.key.enter { background: var(--enter); color: var(--enter-text); font-size: 22px; }
+.key.enter .second { color: var(--enter-second); }
+.key.cancel { background: var(--cancel); color: var(--cancel-text); }
 .key.shift { background: var(--second); color: #1d1006; font-size: 16px; }
 .key.alpha { background: var(--letter); color: #0e1a22; font-size: 16px; }
-.key.open { background: var(--digit); color: var(--digit-text); }
-.key.down { box-shadow: inset 0 0 0 100px var(--press); }
-.key.digit.down { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.12); }
+.key.open { background: var(--open); color: var(--open-text); }
+.key.down { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 13%, transparent); }
 
 /* shift or alpha on: its key ringed, the labels it brings forward bigger */
 html.shift .key.shift, html.alpha .key.alpha { box-shadow: 0 0 0 2px var(--key-text); }
