@@ -30,28 +30,26 @@
 
 * { box-sizing: border-box; }
 
-/* the page doesn't scroll or bounce */
-html, body { height: 100%; margin: 0; }
-body {
-  position: fixed;
-  inset: 0;
+/* Keep the keypad in normal flow. Fixed layers can shift independently of
+   their tap targets when Safari adjusts the viewport. Only the tape scrolls. */
+html, body {
+  margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
+}
+body {
   background: var(--body);
   font-family: var(--sans);
 }
 main {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
   height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
 
 /* --- the screen ------------------------------------------------------------------------ */

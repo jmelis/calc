@@ -230,7 +230,7 @@ function moveCaret(delta) {
 
 function caretTo(at) {
   input.setSelectionRange(at, at);
-  input.focus();
+  input.focus({ preventScroll: true });
 }
 
 function backspace() {
@@ -284,7 +284,9 @@ function clearLine() {
 
 // after every change to the line: its height, its preview
 function edited() {
-  input.focus();
+  // A tap on the keypad can be the first interaction on iOS. Don't let
+  // focusing the textarea pan the page while the finger is still down.
+  input.focus({ preventScroll: true });
   input.style.height = "auto";
   input.style.height = `${input.scrollHeight}px`;
   schedulePreview();
@@ -565,7 +567,7 @@ document.addEventListener("keydown", (e) => {
   } else if (only && e.ctrlKey && !e.metaKey && CTRL[e.key]) {
     e.preventDefault();
     CTRL[e.key]();
-  } else if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus();
+  } else if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus({ preventScroll: true });
 });
 // taps and clicks on the screen don't take the focus from the line
 for (const node of [tapeEl, menuEl]) node.addEventListener("mousedown", (e) => e.preventDefault());
