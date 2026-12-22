@@ -1,55 +1,62 @@
-/* A mint display and compact keypad on graphite. */
+/* A screen over a keypad: graphite keys and an LCD, the same by day and by night. On a
+   big screen, a calculator-shaped column in the middle. */
 
 :root {
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --body: #222629;
-  --lcd: #e1efe2;
-  --ink: #143831;
-  --ink-soft: #47665b;
-  --rule: rgba(26, 74, 59, 0.18);
-  --error: #a42e1e;
+  --body: #2a2c30;
+  --bezel: #18191c;
+  --lcd: #c9cdc0;
+  --ink: #23281f;
+  --ink-soft: #4c5446;
+  --rule: rgba(35, 40, 31, 0.16);
+  --shade: rgba(35, 40, 31, 0.08);
+  --error: #8b1d12;
 
-  --key: #394144;
-  --key-text: #f3f5f3;
-  --fn: #475053;
-  --digit: #f5f5ee;
-  --digit-text: #162d29;
-  --op: #b6dfcf;
-  --enter: #087562;
-  --second: #ffb774; /* shift and its functions */
-  --letter: #8bdac5; /* alpha and its letters */
+  --key: #3b3e44;
+  --key-text: #ecedef;
+  --fn: #4a4e55;
+  --digit: #e4e4e2;
+  --digit-text: #1c1d1f;
+  --op: #45484f;
+  --enter: #c2410c;
   --press: rgba(255, 255, 255, 0.12);
 
-  --key-h: clamp(36px, 5.1dvh, 46px);
-  --gap: 6px;
+  --key-h: clamp(36px, 6.2dvh, 54px);
+  --second: #e8955f; /* shift's functions, printed over the keys */
+  --second-dark: #b5470f;
+  --letter: #9ab7cb; /* alpha's letters */
+  --letter-dark: #4d6f86;
+  --gap: 8px;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
 
 * { box-sizing: border-box; }
 
-/* Keep the keypad in normal flow. Fixed layers can shift independently of
-   their tap targets when Safari adjusts the viewport. Only the tape scrolls. */
-html, body {
-  margin: 0;
+/* the page doesn't scroll or bounce */
+html, body { height: 100%; margin: 0; }
+body {
+  position: fixed;
+  inset: 0;
   overflow: hidden;
   overscroll-behavior: none;
-}
-body {
   background: var(--body);
   font-family: var(--sans);
 }
 main {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
   height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
-           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
 }
 
 /* --- the screen ------------------------------------------------------------------------ */
@@ -61,16 +68,10 @@ main {
   display: flex;
   flex-direction: column;
   padding: 0 10px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--lcd);
   color: var(--ink);
-}
-
-/* The blank placeholder lets us show zero only while the line and tape are empty. */
-.screen:has(#input:placeholder-shown):has(#loading[hidden]) #tape:empty::after {
-  content: "0";
-  align-self: flex-end;
-  font: 44px/1.3 var(--mono);
+  box-shadow: 0 0 0 4px var(--bezel), inset 0 1px 4px rgba(0, 0, 0, 0.18);
 }
 
 #tape {
@@ -79,7 +80,7 @@ main {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: 4px 0;
+  padding: 6px 0;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -94,7 +95,7 @@ main {
 /* held to copy */
 .held { border-radius: 4px; background: rgba(35, 40, 31, 0.3); }
 
-.entry { padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.entry { padding: 6px 0; border-bottom: 1px solid var(--rule); }
 .entry:last-child { border-bottom: 0; }
 
 /* what was typed: small, at the left; what came of it: big, at the right */
@@ -114,9 +115,9 @@ main {
   overflow-y: hidden;
   scrollbar-width: none;
 }
-.value { padding: 6px 0 3px; }
+.value { padding: 8px 0 4px; }
 /* the decimal value: smaller and lighter, under the exact one */
-.decimal { padding: 3px 0; font-size: 13px; color: var(--ink-soft); }
+.decimal { padding: 4px 0; font-size: 13px; color: var(--ink-soft); }
 .value.plain { margin: 4px 0; font-family: var(--mono); font-size: 14px; white-space: pre-wrap; text-align: left; }
 .value:has(.piece), .decimal:has(.piece) { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 0.4em; }
 .piece { white-space: nowrap; }
@@ -188,7 +189,7 @@ main {
   display: flex;
   flex-direction: column;
   padding: 6px 10px;
-  border-radius: inherit;
+  border-radius: 10px;
   background: var(--lcd);
   -webkit-user-select: none;
   user-select: none;
@@ -234,38 +235,40 @@ main {
   border-radius: 8px;
   background: var(--key);
   color: var(--key-text);
-  font: 550 20px var(--sans);
-  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 0 rgba(0, 0, 0, 0.55);
+  font: 20px var(--sans);
   white-space: nowrap;
   overflow: hidden;
   touch-action: none;
 }
-.key:has(.letter) .main { position: relative; top: 3px; }
+.key .main { position: relative; top: 3px; }
 .key .second, .key .letter { position: absolute; top: 3px; font-size: 10.5px; font-weight: 600; line-height: 1; }
 .key .second { left: 6px; color: var(--second); }
 .key .letter { right: 6px; color: var(--letter); }
-.key.digit .letter, .key.op .letter { color: #15695b; }
+.key.digit .second { color: var(--second-dark); }
+.key.digit .letter { color: var(--letter-dark); }
 
-.key.fn, .key.nav { background: var(--fn); font-size: 16px; }
+.key.fn { background: var(--fn); font-size: 16px; }
+.key.nav { background: var(--fn); font-size: 16px; }
 .key.word { font-size: 17px; }
 .key.digit { background: var(--digit); color: var(--digit-text); font-size: 22px; }
-.key.op { background: var(--op); color: #115645; font-size: 24px; }
+.key.op { background: var(--op); font-size: 24px; }
 .key.var .main { font: italic 22px Georgia, "Times New Roman", serif; }
-.key.enter { background: var(--enter); color: white; font-size: 22px; }
-.key.enter .second { color: white; }
-.key.shift { background: var(--second); color: #422606; font-size: 16px; }
-.key.alpha { background: var(--letter); color: #0d352d; font-size: 16px; }
-.key.open { background: var(--enter); color: white; }
+.key.enter { background: var(--enter); font-size: 22px; }
+.key.shift { background: var(--second); color: #1d1006; font-size: 16px; }
+.key.alpha { background: var(--letter); color: #0e1a22; font-size: 16px; }
+.key.open { background: var(--digit); color: var(--digit-text); }
 .key.down { box-shadow: inset 0 0 0 100px var(--press); }
-.key.digit.down, .key.op.down { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.12); }
+.key.digit.down { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.12); }
 
 /* shift or alpha on: its key ringed, the labels it brings forward bigger */
-html.shift .key.shift, html.alpha .key.alpha { outline: 2px solid var(--key-text); }
+html.shift .key.shift, html.alpha .key.alpha { box-shadow: 0 0 0 2px var(--key-text); }
 .key.alpha.lock .main { text-decoration: underline; }
 html.shift .key .second, html.alpha .key .letter { font-size: 13px; text-decoration: underline; }
 
 /* a narrow phone: smaller labels */
 @media (max-width: 350px) {
+  :root { --gap: 6px; }
   .key { font-size: 17px; }
   .key.word { font-size: 15px; }
   .key .second, .key .letter { font-size: 9.5px; }
@@ -273,23 +276,9 @@ html.shift .key .second, html.alpha .key .letter { font-size: 13px; text-decorat
   .key .letter { right: 4px; }
 }
 
-@media (max-height: 760px), (max-width: 350px) {
-  html.shift .key .second, html.alpha .key .letter { top: 2px; font-size: 11px; }
-  .key.word .main { top: 5px; }
-}
-
-/* Keep a result visible above the input when browser controls eat into the height. */
-@media (max-height: 550px) {
-  #tape { padding-block: 0; }
-  .entry { padding-block: 3px; }
-  #keypad { grid-auto-rows: clamp(31px, 6.5dvh, 36px); row-gap: 4px; }
-  .key .second, .key .letter { top: 2px; font-size: 9px; }
-  .key.digit, .key.op { font-size: 19px; }
-  .key.word { font-size: 15px; }
-}
-
 /* a phone on its side: the screen beside the keypad */
 @media (orientation: landscape) and (max-height: 500px) {
-  main { max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #keypad { grid-auto-rows: minmax(0, 1fr); gap: 4px 6px; }
+  main { max-width: none; flex-direction: row; }
+  .screen { flex: 1; }
+  #keypad { flex: 1; grid-auto-rows: minmax(0, 1fr); gap: 4px 6px; }
 }

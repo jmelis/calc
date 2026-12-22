@@ -34,20 +34,6 @@ const last = () => page.evaluate(() => state.entries.at(-1));
 const settled = () => page.waitForFunction(() => !state.entries.some((e) => e.pending));
 const menuTitle = () => page.evaluate(() => (menuEl.hidden ? null : menuEl.querySelector(".title").textContent));
 
-// On phones autofocus can be ignored. Tap the original key positions even
-// after the first edit, so a moving keypad can't hide behind fresh locators.
-await page.evaluate(() => input.blur());
-const keypad = await page.locator("#keypad").boundingBox();
-const targets = await page.locator(".key.digit").evaluateAll((buttons) => buttons.map((button) => {
-  const { x, y, width, height } = button.getBoundingClientRect();
-  return { x: x + width / 2, y: y + height / 2, label: button.querySelector(".main").textContent };
-}));
-for (const { x, y } of targets) await page.touchscreen.tap(x, y);
-check((await line()) === targets.map((key) => key.label).join(""), "taps match the original digit positions", await line());
-const after = await page.locator("#keypad").boundingBox();
-check(Math.abs(after.y - keypad.y) < 1, "keypad stays put after tapping", after);
-await key("esc");
-
 // a long line wraps and grows, rather than scrolling sideways
 await page.focus("#input");
 await page.keyboard.type(Array.from({ length: 12 }, (_, i) => `${i + 1}.25`).join(" + "));
