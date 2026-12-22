@@ -46,6 +46,19 @@ await settled();
 check((await last()).result?.text === "81.0000000000000", "the sum", (await last()).result);
 check(await page.evaluate(() => input.clientHeight < 50), "the input is one row again", await page.evaluate(() => input.clientHeight));
 
+// a result arriving in the same frame as the room for the tape shrinks still shows whole
+const below = await page.evaluate(async () => {
+  for (let i = 0; i < 9; i++) tapeEl.append(renderEntry({ ...state.entries.at(-1), id: `t${i}` }));
+  showEntry({ ...state.entries.at(-1), id: "last" });
+  renderLoading({ text: "x", fraction: 0.5 });
+  await new Promise((r) => setTimeout(r, 200));
+  const cut = tapeEl.lastChild.getBoundingClientRect().bottom - loadingEl.getBoundingClientRect().top;
+  renderLoading({ text: null });
+  renderTape();
+  return cut;
+});
+check(below <= 0, "the tape's end stays in sight as the room shrinks", below);
+
 // the keys; an operator first continues from ans; the decimal value shows under the exact one
 await keys("1", "÷", "3", "⏎");
 await settled();

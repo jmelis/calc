@@ -162,6 +162,13 @@ requests sent before `init` finishes simply wait. Python returns JSON strings (s
 - SymPy's tokenizer calls `bool()` on namespace values (fails for `Eq`), so `parser.to_python`
   tokenizes against a shadow namespace that only says whether each name is callable.
 - `°` binds to the value just before it (`atan(1)/1°` is 45), and `º` means the same.
+- No `black-translucent` status bar: with it iOS 26 and 27 start the home screen app a status bar
+  short (812 of 874 points) until something makes it grow, moving the keypad, and blur its top
+  (WebKit 301994, 317153). iOS reads that tag when the icon is added, so icons from before keep it:
+  `html`'s height in `app.css` is what makes those grow. `body` and `main` stay `position: fixed`,
+  or the page can slide.
+- The tape stays at its end by layout (`#scroller`, `column-reverse`), not by script; it needs
+  `overflow-anchor: none` in Safari.
 - Results are shown with `=`, never `:=`: whatever the tape shows may be copied back as input.
 
 ## Testing in a browser

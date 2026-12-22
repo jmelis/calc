@@ -37,6 +37,9 @@
 
 /* the page doesn't scroll or bounce */
 html, body { height: 100%; margin: 0; }
+/* iOS starts a home screen app added with a translucent status bar a status bar short, and grows
+   it once the page is as tall as the screen (WebKit bugs 301994, 317153). Elsewhere it's 100% */
+html { height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
 body {
   position: fixed;
   inset: 0;
@@ -74,21 +77,24 @@ main {
   box-shadow: 0 0 0 4px var(--bezel), inset 0 1px 4px rgba(0, 0, 0, 0.18);
 }
 
-#tape {
+/* column-reverse: it sits at the tape's end, and stays there as the room or the tape changes */
+#scroller {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
+  overflow-anchor: none; /* or Safari holds the entries still instead, cutting off the last */
+  scrollbar-width: none;
+}
+#scroller::-webkit-scrollbar { display: none; }
+#tape {
+  flex: none;
   padding: 6px 0;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-  scrollbar-width: none;
 }
-#tape::-webkit-scrollbar { display: none; }
-/* a short tape sits against the input, as on a calculator */
-#tape::before { content: ""; margin-top: auto; }
 
 /* the tape cell ▲ ▼ are on (⏎ inserts it) */
 .selected { border-radius: 4px; background: rgba(35, 40, 31, 0.14); }

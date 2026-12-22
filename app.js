@@ -7,6 +7,7 @@
 // the same way.
 
 const tapeEl = document.getElementById("tape");
+const scrollerEl = document.getElementById("scroller");
 const input = document.getElementById("input");
 const previewEl = document.getElementById("preview");
 const loadingEl = document.getElementById("loading");
@@ -120,7 +121,7 @@ function renderEntry(entry) {
 function renderTape() {
   select(null);
   tapeEl.replaceChildren(...state.entries.map(renderEntry));
-  scrollToEnd(tapeEl);
+  scrollerEl.scrollTop = 0; // its end: it's a column-reverse
 }
 
 function showEntry(entry) {
@@ -129,23 +130,8 @@ function showEntry(entry) {
   if (old?.contains(state.selected)) select(null);
   if (old) old.replaceWith(node);
   else tapeEl.append(node);
-  if (!state.selected) scrollToEnd(node);
+  if (!state.selected) scrollerEl.scrollTop = 0;
 }
-
-// plots get their height only once loaded, after the scroll
-function scrollToEnd(node) {
-  tapeEl.scrollTop = tapeEl.scrollHeight;
-  for (const img of node.querySelectorAll("img")) {
-    if (!img.complete) img.addEventListener("load", () => (tapeEl.scrollTop = tapeEl.scrollHeight), { once: true });
-  }
-}
-
-// the tape shrinks as the input grows; if it was showing its end, keep it there
-let tapeAtEnd = true;
-tapeEl.addEventListener("scroll", () => {
-  tapeAtEnd = tapeEl.scrollHeight - tapeEl.scrollTop - tapeEl.clientHeight < 4;
-});
-new ResizeObserver(() => tapeAtEnd && !state.selected && (tapeEl.scrollTop = tapeEl.scrollHeight)).observe(tapeEl);
 
 function select(cell) {
   state.selected?.classList.remove("selected");
@@ -568,7 +554,7 @@ document.addEventListener("keydown", (e) => {
   } else if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus();
 });
 // taps and clicks on the screen don't take the focus from the line
-for (const node of [tapeEl, menuEl]) node.addEventListener("mousedown", (e) => e.preventDefault());
+for (const node of [scrollerEl, menuEl]) node.addEventListener("mousedown", (e) => e.preventDefault());
 
 // --- the keypad -------------------------------------------------------------------------------
 //
