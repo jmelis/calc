@@ -23,12 +23,12 @@
   --enter: #c2410c;
   --press: rgba(255, 255, 255, 0.12);
 
-  --key-h: clamp(36px, 6.2dvh, 54px);
+  --key-h: clamp(36px, 5.1dvh, 46px);
   --second: #e8955f; /* shift's functions, printed over the keys */
   --second-dark: #b5470f;
   --letter: #9ab7cb; /* alpha's letters */
   --letter-dark: #4d6f86;
-  --gap: 8px;
+  --gap: 6px;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
@@ -251,6 +251,7 @@ main {
 .key.fn { background: var(--fn); font-size: 16px; }
 .key.nav { background: var(--fn); font-size: 16px; }
 .key.word { font-size: 17px; }
+.key.word .main { top: 5px; } /* clear of asin, acos, atan */
 .key.digit { background: var(--digit); color: var(--digit-text); font-size: 22px; }
 .key.op { background: var(--op); font-size: 24px; }
 .key.var .main { font: italic 22px Georgia, "Times New Roman", serif; }
@@ -264,11 +265,10 @@ main {
 /* shift or alpha on: its key ringed, the labels it brings forward bigger */
 html.shift .key.shift, html.alpha .key.alpha { box-shadow: 0 0 0 2px var(--key-text); }
 .key.alpha.lock .main { text-decoration: underline; }
-html.shift .key .second, html.alpha .key .letter { font-size: 13px; text-decoration: underline; }
+html.shift .key .second, html.alpha .key .letter { top: 2px; font-size: 11.5px; text-decoration: underline; }
 
 /* a narrow phone: smaller labels */
 @media (max-width: 350px) {
-  :root { --gap: 6px; }
   .key { font-size: 17px; }
   .key.word { font-size: 15px; }
   .key .second, .key .letter { font-size: 9.5px; }
