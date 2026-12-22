@@ -37,9 +37,10 @@ const menuTitle = () => page.evaluate(() => (menuEl.hidden ? null : menuEl.query
 // a long line wraps and grows, rather than scrolling sideways
 await page.focus("#input");
 await page.keyboard.type(Array.from({ length: 12 }, (_, i) => `${i + 1}.25`).join(" + "));
-const box = await page.evaluate(() => ({ scroll: input.scrollWidth, width: input.clientWidth, height: input.clientHeight }));
+const box = await page.evaluate(() => ({ scroll: input.scrollWidth, width: input.clientWidth, height: input.clientHeight, content: input.scrollHeight }));
 check(box.scroll <= box.width, "a long line fits the width", box);
 check(box.height > 60, "a long line takes several rows", box);
+check(box.content <= box.height, "the input is as tall as its text", box);
 await key("⏎");
 await settled();
 check((await last()).result?.text === "81.0000000000000", "the sum", (await last()).result);
