@@ -1,6 +1,6 @@
-# calc
+# Vyphi
 
-A keyboard-driven calculator with the full power of [SymPy](https://www.sympy.org), running entirely
+Vyphi is a keyboard-driven calculator with the full power of [SymPy](https://www.sympy.org), running entirely
 in your browser through [Pyodide](https://pyodide.org). Exact results, typeset as you go.
 
 **Try it: https://jmelis.github.io/calc/**

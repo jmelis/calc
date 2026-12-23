@@ -1,6 +1,6 @@
 {
-  "name": "SymPy Calc",
-  "short_name": "Calc",
+  "name": "Vyphi",
+  "short_name": "Vyphi",
   "description": "A keyboard-driven SymPy calculator that runs in the browser",
   "start_url": ".",
   "scope": ".",
