@@ -21,7 +21,7 @@ uv sync           # dev env: sympy pinned to Pyodide's version, matplotlib, pyte
 
 Deployment is `.github/workflows/pages.yml`: every push to `main` builds the bundles and runs the
 tests, then publishes only the files the browser loads (`index.html`, `app.css`, `app.js`,
-`backend.js`, `worker.js`, `menus.yaml`, `py/calc/*.py`, the bundles, `manifest.webmanifest`, `icon-*.png`).
+`backend.js`, `worker.js`, `menus.yaml`, `py/calc/*.py`, the bundles, `manifest.webmanifest`, `icon.svg`, `icon-*.png`).
 A new top-level file the page needs must be added to that workflow's copy step
 (`tests/test_site.py` fails until it is).
 
@@ -31,8 +31,9 @@ to `py/calc/*.py`. The bundles are stamped with `PYODIDE_VERSION` instead, so th
 across deploys.
 
 Add to Home Screen (iOS, Android) runs it as an app of its own: `manifest.webmanifest`, the
-`apple-mobile-web-app-*` metas, and `icon-*.png` from `tools/make_icons.py`. Nothing is cached
-offline: Pyodide comes from the CDN.
+`apple-mobile-web-app-*` metas, and `icon-*.png`. The icon is drawn once, in `icon.svg` (the
+favicon); `uv run tools/make_icons.py` makes the PNGs from it, `icon-maskable-512.png` being the one
+Android may crop to a circle. Nothing is cached offline: Pyodide comes from the CDN.
 
 ## Architecture
 
