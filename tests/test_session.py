@@ -1,3 +1,6 @@
+import base64
+import io
+
 import pytest
 
 from calc.session import Session, configure_matplotlib, warm_up_plotting
@@ -151,6 +154,17 @@ def test_plot_is_an_image_without_axis_labels():
     assert "result" not in payload  # not the plot object's repr
     [image] = payload["outputs"]
     assert image["kind"] == "image" and image["width"] == 700 and image["png"]
+
+
+@pytest.mark.parametrize("src", ["plot(x^2)", "plot3d(x*y)", "plt.plot([1, 2, 3])"])
+def test_plots_have_a_transparent_background(src):
+    import matplotlib.image
+
+    configure_matplotlib()
+    [image] = run(Session(), src)["outputs"]
+    pixels = matplotlib.image.imread(io.BytesIO(base64.b64decode(image["png"])))
+    assert pixels[0, 0, 3] == 0  # the margin
+    assert (pixels[..., 3] == 0).mean() > 0.3  # and inside the axes
 
 
 def test_warming_up_plotting_leaves_no_figure_behind():

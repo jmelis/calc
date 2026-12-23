@@ -180,7 +180,7 @@ main {
 .piece { white-space: nowrap; }
 
 .printed { margin: 4px 0; font-family: var(--mono); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.plot { display: block; max-width: 100%; margin: 6px 0; border-radius: 6px; background: white; }
+.plot { display: block; max-width: 100%; margin: 6px 0; }
 .error { margin-top: 4px; font-family: var(--mono); font-size: 13px; color: var(--error); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* only after 300 ms, so quick results don't flash it */

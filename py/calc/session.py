@@ -306,7 +306,10 @@ def configure_matplotlib():
     """Readable plots; call once matplotlib is importable (in Pyodide it's loaded on first use)."""
     import matplotlib
 
-    matplotlib.rcParams.update({"font.size": 13, "axes.labelsize": 14, "figure.figsize": (7, 4.5)})
+    matplotlib.rcParams.update({
+        "font.size": 13, "axes.labelsize": 14, "figure.figsize": (7, 4.5),
+        "figure.facecolor": "none", "axes.facecolor": "none",  # the screen shows through
+    })
 
 
 def warm_up_plotting():
