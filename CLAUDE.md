@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Vyphi, a SymPy calculator that runs entirely in the browser: a screen (a tape of results over the
+CalcPy, a SymPy calculator that runs entirely in the browser: a screen (a tape of results over the
 input) above a keypad, on phones and computers alike. SymPy runs in Pyodide (CPython compiled to
 WebAssembly) in a Web Worker and results are typeset with KaTeX. A static site with no build
 step and no server, published at https://jmelis.github.io/calc/.

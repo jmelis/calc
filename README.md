@@ -1,6 +1,6 @@
-<img src="icon.svg" width="96" alt="Vyphi's icon: a square root over four calculator keys, one of them a coiled snake">
+<img src="icon.svg" width="96" alt="CalcPy's icon: a square root over four calculator keys, one of them a coiled snake">
 
-# Vyphi
+# CalcPy
 
 A calculator that gives exact answers: √8 is 2√2, not 2.828. It has the screen and keypad of a
 scientific calculator, and the full power of [SymPy](https://www.sympy.org) behind them, running
